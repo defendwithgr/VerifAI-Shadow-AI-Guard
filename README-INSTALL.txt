@@ -1,0 +1,79 @@
+VERIFAI SECURITY OPERATIONS CENTER - EASY INSTALL GUIDE
+Shadow AI and Redacted PII Monitoring Tool
+
+What it does
+- Allows ONLY Google Gemini and Lovable. All other AI tools (ChatGPT, Claude,
+  Copilot, Perplexity, DeepSeek, Grok, etc.) are blocked and the attempt is logged.
+- Hides personal information (email, phone, SIN, SSN, card numbers, IBAN,
+  Ontario and Quebec health cards, passport, date of birth, Canadian and UK
+  postcodes, address, IP) BEFORE it is sent to Gemini or Lovable. Rules follow
+  PIPEDA/Law 25 (Canada), GDPR (EU/UK), CCPA/HIPAA/GLBA (USA) and PCI-DSS.
+  Names and health conditions are NOT detected - see SECURITY-REVIEW.md.
+- Keeps a log of every activity inside the browser. Nothing is written to disk
+  unless you click a download button, and then it goes to:
+    Downloads/<Month><Year>/AI_Activity_Logs<dd.mm.yyyy>.csv / .json / .pdf
+    Downloads/<Month><Year>/Redacted_Pii_Activity_Logs_<dd.mm.yyyy>.csv / .json / .pdf
+  The log holds up to 50,000 entries; the dashboard says so when older ones
+  have been dropped.
+
+Works with: Google Chrome, Microsoft Edge, Brave, Chromium (Windows, Mac, Linux).
+Not supported: Firefox, Safari.
+
+-------------------------------------
+WINDOWS
+-------------------------------------
+1. Right-click the downloaded ZIP file > "Extract All" > "Extract".
+2. Open the extracted folder.
+3. Double-click "Install-ShadowAIGuard.bat".
+   If a blue "Windows protected your PC" box appears: click "More info",
+   then "Run anyway".
+4. Wait for green [OK] lines. Your browsers open by themselves with the
+   extension, and a desktop shortcut is made for each browser.
+   TIP: always open the browser from that new desktop shortcut.
+5. ONLY IF you don't see "VerifAI Security Operations Center" on the extensions page:
+   a. Turn ON "Developer mode" (switch in the top-right corner).
+   b. Click "Load unpacked".
+   c. Press Ctrl+V (the folder path is already copied for you) and click
+      "Select Folder".
+
+-------------------------------------
+MAC
+-------------------------------------
+1. Double-click the downloaded ZIP file to unzip it.
+2. Right-click "Install-ShadowAIGuard.command" > "Open" > "Open".
+3. ONLY IF the extension is missing: do step 5 above, and choose the folder
+   ".shadow-ai-guard/extension" in your home folder
+   (press Cmd + Shift + . to show hidden folders).
+
+-------------------------------------
+LINUX
+-------------------------------------
+1. Unzip, open a terminal in the folder, run:  bash install.sh
+
+-------------------------------------
+CHECK THAT IT WORKS (1 minute)
+-------------------------------------
+1. Go to chatgpt.com  -> you see "AI agent blocked".
+2. Go to gemini.google.com, type:  my email is test@example.com  and press Enter
+   -> the email changes to [REDACTED_EMAIL] and a small yellow notice appears.
+3. Click the puzzle icon in the toolbar > pin "VerifAI Security Operations Center" > click the
+   shield > "Open dashboard". You will see four tabs:
+   "Overview", "AI Activities", "Redacted PII" and "Block AI".
+   "Overview" opens first: headline counts, activity over the last 14 days,
+   and the top AI tools, PII types and actions. The two log tabs have search,
+   action and date filters, sortable columns, click a row for the raw entry,
+   and CSV / JSON / PDF download of whatever rows are on screen.
+4. Still on gemini.google.com, check the other ways text can go out:
+   a. Type a phone number, then press Ctrl+Enter (Cmd+Enter on Mac).
+   b. Type a SIN like 046-581-209, then click anywhere outside the box.
+   c. Drag selected text containing an email into the prompt box.
+   Each should be redacted, with the yellow notice naming what was found.
+
+-------------------------------------
+BLOCK OR UNBLOCK MORE AI TOOLS
+-------------------------------------
+1. Open the dashboard (shield icon > "Open dashboard") and click the
+   "Block AI" tab.
+2. Type the website (for example newchatbot.ai) and click "Block AI".
+3. To allow a site again, click "Remove" next to it.
+   Gemini and Lovable can never be blocked.

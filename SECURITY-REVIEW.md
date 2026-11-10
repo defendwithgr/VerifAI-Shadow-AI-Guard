@@ -1,0 +1,186 @@
+# VerifAI SOC extension — code review and remediation
+
+**Target:** the `verifai-soc-installer` build (Manifest V3 extension + per-OS installers).
+**Date:** 2026-11-10.
+**Method:** full read of every source file; a dependency-free unit harness for the
+PII rules (`tests/pii-rules.test.js`); and a scan of the rules against the
+synthetic records in `test-data/Sample_User_Details.docx`.
+
+**Not done:** the extension was not loaded into a browser as part of this review.
+Everything below is from reading the code and from unit-testing the parts that
+run outside a browser. The changes to `monitor.js` in particular alter behaviour
+inside live pages and still need a manual pass on Gemini before release.
+
+---
+
+## 1. Findings fixed
+
+### 1.1 Any Lovable-hosted page could read the full log and edit policy — Critical
+
+`bridge.js` was injected into `https://*.lovable.app/*`, a shared host where
+unrelated apps live, and relayed four commands to the extension with no check on
+who was asking. Any page on that domain could request `GET_LOGS` — every captured
+prompt and every PII finding — or `REMOVE_BLOCK` to quietly re-enable ChatGPT.
+
+Worth stating plainly, because it shapes the fix: **an origin check could not have
+closed this.** When a page messages itself, `event.origin` is the page's own
+origin, so it identifies the page, not the script. Two scripts on one page are
+indistinguishable to the browser, and a third-party library on the dashboard
+would have passed any such check.
+
+**Resolution:** the web dashboard was dropped from the product, so `bridge.js` was
+deleted outright along with its `content_scripts` entry. The extension's own
+options page already does everything the web dashboard did, over `chrome.runtime`,
+which needs no page-facing relay. This also removed the `http://localhost/*`
+injection, where any local process could have driven the extension.
+
+Removing the surface is strictly better than guarding it: nothing to keep in sync,
+and no way for a later change to reopen it.
+
+### 1.2 SIN-shaped text was skipped when its check digit failed — High
+
+The Luhn gate on `CA_SIN` was applied to every form of the number. Both SINs in
+the sample data (`046-581-209`, `193-456-782`) are not Luhn-valid and were
+therefore **not redacted at all**. A mistyped real SIN would leak the same way.
+
+**Resolution:** separators now carry the evidence. `046-581-209` is SIN-shaped
+enough to redact on sight; only the bare 9-digit form still requires Luhn, which
+is what stops it flagging every 9-digit order number.
+
+### 1.3 `PHONE` consumed 10 digits out of longer numbers — High
+
+The phone pattern had no anchor against surrounding digits, so the 12-digit
+account number `000123456789` was rewritten to `00[REDACTED_PHONE]` — corrupting
+the value while still leaking its first two digits.
+
+(This one was introduced during this review, by making the phone separators
+optional. It is a good illustration of why the harness exists: the bug was
+invisible in hand-written test strings and obvious the moment real records ran
+through it.)
+
+**Resolution:** `(?<!\d)` and `(?!\d)` boundaries, so the rule only matches a
+digit run that is exactly phone-shaped.
+
+### 1.4 The `PASSPORT` rule redacted its own label — Medium
+
+`[A-Z0-9]{6,9}` under the `i` flag matched the word `Number`, so the bare table
+header `Passport Number` was replaced with `[REDACTED_PASSPORT]`.
+
+**Resolution:** a lookahead now requires the value to contain at least one digit.
+
+### 1.5 Coverage gaps closed — Medium
+
+| Gap | Change |
+|---|---|
+| Lowercase Ontario health cards | added the `i` flag |
+| Lowercase street addresses (`123 main street`) | rule made case-insensitive |
+| Unseparated SIN (`046454286`) | separators now optional, Luhn-gated |
+| Unseparated phone (`4165550123`) | separators now optional |
+| Quebec health insurance (RAMQ) | new `QC_HEALTH_CARD` rule |
+| UK postcodes | new `UK_POSTCODE` rule |
+| French/Quebec addresses (`420 Rue Maple`) | new pattern — the street type precedes the name, which the English suffix rule cannot express |
+| `version 1.2.3.4` flagged as an IP | lookbehind excludes `v`/`version`, since prompts to AI coding tools are full of version strings |
+
+### 1.6 Capture paths that bypassed redaction — Medium
+
+`monitor.js` only intercepted Enter, a send-button click matched by a label
+regex, and paste. Anything else reached the model unredacted.
+
+**Resolution:** added `Ctrl`/`Cmd+Enter`, form `submit`, and drag-and-drop text.
+The fragile label heuristic is no longer the only defence: **any** click outside
+the input field now sanitises the field, on the principle that a field the user
+has stopped editing should not still hold PII. Clicks inside the field are left
+alone, so typing is undisturbed. Field tracking also falls back to
+`document.activeElement` instead of relying solely on a remembered `focusin`.
+
+### 1.7 Raw PII crossed the message channel — Low
+
+`monitor.js` sent the original text to the service worker, which redacted it
+there. The redaction is now done once, in the page, and only the redacted text
+plus finding metadata is sent. `background.js` accepts pre-redacted input and
+still redacts anything it logs itself.
+
+### 1.8 Over-broad content-script injection — Low
+
+`monitor.js` was injected into `https://*.lovable.app/*` — every app anyone has
+published on Lovable. Those are user-built apps, not AI prompt surfaces, so the
+redaction and its toast fired on unrelated sites. Narrowed to `lovable.dev` and
+`*.lovable.dev`, the actual AI tool. The policy allow-list in `background.js` was
+left untouched: whether Lovable is an approved tool is a policy decision, not a
+code one.
+
+---
+
+## 2. Open findings
+
+### 2.1 Whole PII categories have no rules — High
+
+The sample data contains these, and none are detected:
+
+| Category | Example | Note |
+|---|---|---|
+| **Personal names** | `Jean-Luc Tremblay` | the largest gap; regex cannot do this reliably, and a name list is the usual answer |
+| **Health conditions / medication** | `Type 2 diabetes; Metformin 500 mg BID` | PHI under HIPAA and PHIPA — arguably the most serious omission for a tool claiming HIPAA coverage |
+| Bank account numbers | `000123456789` | no standard shape; needs a length/context policy |
+| US routing numbers | `999000192` | has its own ABA checksum, not Luhn |
+| Medical record numbers | `MRN 4471982` | label-anchored rule would work |
+| Unlabelled passport numbers | `DR514345` | too generic without a nearby label |
+| UK sort codes | `04-00-75` | |
+| Alberta health numbers | `AHCIP 61820 4473` | |
+
+These were left alone deliberately. Each needs a decision about how much
+over-redaction is acceptable, and that is a policy call rather than a coding one.
+
+### 2.2 Deployment is user-defeatable — High
+
+`--load-extension` is deprecated and ignored by current Chrome outside developer
+builds, which is why `README-INSTALL.txt` carries a manual "Load unpacked"
+fallback. Any control installed this way can be removed by the user, and simply
+opening a browser window that was not started from the shortcut bypasses it
+entirely. For real enforcement this needs enterprise policy
+(`ExtensionInstallForcelist`) pushed by whoever manages the fleet.
+
+### 2.3 In-page redaction cannot be guaranteed — Medium
+
+Interception races the page's own JavaScript: the field is rewritten and the site
+is expected to read it afterwards. Manifest V3 removed blocking `webRequest`, so
+inspecting and rewriting the outgoing request body — the one place interception
+*would* be reliable — is no longer possible. In-page capture is the only door MV3
+leaves open, and its limits are structural, not a defect in this code.
+
+### 2.4 Each PII finding stores the whole prompt — Low
+
+`_log` writes one `pii` row per finding, each holding the complete redacted
+prompt in `redacted_text`. A prompt with five findings stores the text five
+times. Harmless at small volumes; wasteful at the 50,000-row cap, and it makes
+the Redacted PII table show whole messages rather than the item found.
+
+### 2.5 Accepted over-redaction — Low
+
+Bare 10-digit numbers are now treated as phone numbers, and a lowercase
+three-word phrase ending in a street suffix as an address. Both over-redact. For
+a DLP control that is the safer error — a false negative leaks real PII, a false
+positive only alters the user's own prompt — but it is a deliberate trade, and
+each is a one-line revert if it proves annoying in practice.
+
+---
+
+## 3. Verification
+
+`tests/pii-rules.test.js` covers 41 cases: one per rule, the real records from
+the sample data, and the accepted gaps in 2.1 recorded as explicit
+expect-nothing cases, so that if a future change starts catching them the test
+fails and asks to be updated.
+
+```
+node tests/pii-rules.test.js            # assertions
+node tests/pii-rules.test.js --explain  # also prints which rule claimed what
+```
+
+All 41 pass. Every extension file passes `node --check`, and `manifest.json`
+parses.
+
+**Still unverified:** everything that needs a browser — the new capture paths in
+`monitor.js`, the Overview tab, and whether redaction still lands before Gemini
+reads the field. Before release, work through the "CHECK THAT IT WORKS" section
+of `README-INSTALL.txt` and add a drag-and-drop and a Ctrl+Enter case to it.

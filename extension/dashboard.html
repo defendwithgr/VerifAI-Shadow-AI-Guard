@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>VerifAI Security Operations Center — Dashboard</title>
+<style>
+body{margin:0;font-family:system-ui;background:#0b1220;color:#e5e7eb}
+header{padding:20px 32px;border-bottom:1px solid #1f2a44;display:flex;justify-content:space-between;align-items:center;gap:16px}
+h1{margin:0;font-size:20px;color:#fbbf24}
+.tabs{display:flex;gap:8px;padding:16px 32px 0}
+.tab{padding:10px 18px;border-radius:8px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;cursor:pointer;font-weight:600}
+.tab.on{background:#f59e0b;color:#111;border-color:#f59e0b}
+.bar{padding:16px 32px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar button{padding:8px 14px;border-radius:6px;border:1px solid #f59e0b;background:transparent;color:#fbbf24;cursor:pointer}
+.bar button:hover{background:#f59e0b22}
+.bar input,.bar select{padding:7px 10px;border-radius:6px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;font:13px system-ui}
+.bar input[type=search]{min-width:240px}
+.bar label{color:#94a3b8;font-size:12px;display:flex;gap:6px;align-items:center}
+.bar .sp{flex:1}
+.ret{padding:0 32px 8px;color:#94a3b8;font-size:12px}
+.ret b{color:#fbbf24;font-weight:600}
+table{width:calc(100% - 64px);margin:0 32px 32px;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #1f2a44;vertical-align:top;max-width:420px;word-break:break-word}
+thead th{position:sticky;top:0;background:#0b1220;z-index:1;color:#94a3b8;font-weight:600;text-transform:uppercase;font-size:11px;cursor:pointer;user-select:none;white-space:nowrap}
+thead th:hover{color:#fbbf24}
+tbody tr.row{cursor:pointer}
+tbody tr.row:hover{background:#111a2e}
+td.clip{max-height:3.4em;overflow:hidden}
+tr.det td{background:#0d1526;color:#cbd5e1}
+tr.det pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,monospace}
+.BLOCKED,.BLOCKED_EMBED{color:#f87171;font-weight:700}
+.ALLOWED_VISIT,.PROMPT_SUBMITTED{color:#4ade80;font-weight:700}
+.PASTE,.FILE_UPLOAD{color:#fbbf24;font-weight:700}
+.BLOCKLIST_ADD,.BLOCKLIST_REMOVE{color:#60a5fa;font-weight:700}
+.empty{padding:32px;color:#94a3b8}
+.empty.sm{padding:8px 0;font-size:12px}
+/* Overview: KPI row of stat tiles, then one card per breakdown. */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 20px}
+.kpi{background:#111a2e;border:1px solid #1f2a44;border-radius:10px;padding:14px 16px}
+.kpi .k{color:#94a3b8;font-size:12px;margin-bottom:6px}
+.kpi .v{font-size:30px;font-weight:600;color:#e5e7eb;line-height:1.1}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{background:#111a2e;border:1px solid #1f2a44;border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 12px;font-size:13px;color:#e5e7eb;font-weight:600}
+.card h3 .sub{color:#94a3b8;font-weight:400;margin-left:6px}
+/* Ranked bars: one hue, largest first, figure beside each bar, no legend. */
+ul.bars{list-style:none;margin:0;padding:0}
+ul.bars li{display:grid;grid-template-columns:118px 1fr 46px;align-items:center;gap:10px;margin-bottom:4px;outline-offset:2px}
+ul.bars li:focus-visible{outline:2px solid #fbbf24}
+.bl{color:#94a3b8;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw{display:block;height:14px}
+.bw i{display:block;height:100%;background:#f59e0b;border-radius:0 4px 4px 0;min-width:2px}
+.bv{color:#e5e7eb;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.cols{display:flex;align-items:flex-end;gap:2px;height:124px}
+.cols .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;outline-offset:2px}
+.cols .col:focus-visible{outline:2px solid #fbbf24}
+.cols .col i{display:block;width:100%;background:#f59e0b;border-radius:4px 4px 0 0;min-height:2px}
+.cols .col span{color:#94a3b8;font-size:10px;margin-top:4px}
+#tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.pane.wide{max-width:none}
+.pane{padding:8px 32px 32px;max-width:720px}
+.hint{color:#94a3b8;font-size:13px;line-height:1.5}
+.add{display:flex;gap:8px;margin:16px 0 8px}
+.add input{flex:1;padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;font:14px system-ui}
+.add button{padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
+.err{color:#f87171;font-size:13px;min-height:18px}
+#bllist{list-style:none;padding:0;margin:16px 0 0}
+#bllist li{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border:1px solid #1f2a44;border-radius:6px;margin-bottom:6px;background:#111a2e;font:13px ui-monospace,monospace}
+#bllist button{padding:5px 12px;border-radius:6px;border:1px solid #f87171;background:transparent;color:#f87171;cursor:pointer;font:12px system-ui}
+#bllist button:hover{background:#f8717122}
+</style></head>
+<body>
+<header><h1><img src="icons/icon48.png" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1><span id="sum"></span></header>
+
+<div class="tabs">
+  <button class="tab on" data-t="ov">Overview</button>
+  <button class="tab" data-t="ai">AI Activities</button>
+  <button class="tab" data-t="pii">Redacted PII</button>
+  <button class="tab" data-t="bl">Block AI</button>
+</div>
+
+<div class="bar" id="tools">
+  <input id="q" type="search" placeholder="Search all columns…" data-hide-ov>
+  <select id="act" data-hide-ov><option value="">All actions</option></select>
+  <label>from <input id="from" type="date"></label>
+  <label>to <input id="to" type="date"></label>
+  <button id="reset">Reset</button>
+  <span class="sp"></span>
+  <button data-f="csv" data-hide-ov>Download CSV</button>
+  <button data-f="json" data-hide-ov>Download JSON</button>
+  <button data-f="pdf" data-hide-ov>Download PDF</button>
+  <button id="clear" data-hide-ov>Clear</button>
+</div>
+<div class="ret" id="ret"></div>
+
+<div id="out"></div>
+
+<div class="pane wide" id="ovpane" hidden>
+  <div class="kpis" id="kpis"></div>
+  <div class="cards">
+    <section class="card"><h3>Activity by day<span class="sub">last 14 days</span></h3><div id="chDay"></div></section>
+    <section class="card"><h3>Top AI tools</h3><div id="chTool"></div></section>
+    <section class="card"><h3>PII types redacted</h3><div id="chPii"></div></section>
+    <section class="card"><h3>Activity by action</h3><div id="chAct"></div></section>
+  </div>
+  <p class="hint" style="margin-top:16px">Counts cover the stored log and follow the date range above.
+  Every individual row is in the AI Activities and Redacted PII tabs.</p>
+</div>
+
+<div id="tip" hidden></div>
+
+<div class="pane" id="blpane" hidden>
+  <p class="hint">Blocked sites redirect to the VerifAI block page and every attempt is logged.
+  Gemini, AI Studio and Lovable are approved AI agents and cannot be blocked.</p>
+  <div class="add"><input id="dom" placeholder="example-ai.com" autocomplete="off"><button id="addb">Block AI</button></div>
+  <div class="err" id="err"></div>
+  <ul id="bllist"></ul>
+</div>
+
+<script src="exporters.js"></script>
+<script src="dashboard.js"></script>
+</body></html>
