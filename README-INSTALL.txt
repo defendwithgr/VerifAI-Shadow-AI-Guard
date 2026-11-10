@@ -8,7 +8,10 @@ What it does
   Ontario and Quebec health cards, passport, date of birth, Canadian and UK
   postcodes, address, IP) BEFORE it is sent to Gemini or Lovable. Rules follow
   PIPEDA/Law 25 (Canada), GDPR (EU/UK), CCPA/HIPAA/GLBA (USA) and PCI-DSS.
-  Names and health conditions are NOT detected - see SECURITY-REVIEW.md.
+- Hides personal names, health conditions and medication, and labelled
+  identifiers (medical record, bank account, routing number, UK sort code,
+  Alberta and BC health numbers). Name detection is best-effort: it will miss
+  names it does not know. See SECURITY-REVIEW.md before relying on it.
 - Keeps a log of every activity inside the browser. Nothing is written to disk
   unless you click a download button, and then it goes to:
     Downloads/<Month><Year>/AI_Activity_Logs<dd.mm.yyyy>.csv / .json / .pdf

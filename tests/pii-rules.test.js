@@ -55,11 +55,45 @@ const CASES = [
   ["14 Deansgate Road, Manchester, M3 2PW",    ["UK_POSTCODE", "STREET_ADDRESS"]],
   ["1180 Commonwealth Street, Boston, MA, 02134-1234", ["US_ZIP", "STREET_ADDRESS"]],
 
+  // Label-anchored identifiers: the label carries the evidence, and only the
+  // value may be replaced.
+  ["MRN 4471982",                              ["MEDICAL_RECORD_NUMBER"]],
+  ["routing number 999000192",                 ["ROUTING_NUMBER"]],
+  ["bank account no 000123456789",             ["BANK_ACCOUNT"]],
+  ["Sort code 04-00-75",                       ["UK_SORT_CODE"]],
+  ["AHCIP 61820 4473",                         ["AB_HEALTH_CARD"]],
+  ["04-00-75",                                 []],                 // unlabelled: could be a date
+
+  // Health information - lexicon, dose, and dose form.
+  ["Type 2 diabetes; Metformin 500 mg BID",    ["HEALTH_CONDITION", "MEDICATION"]],
+  ["Asthma; Salbutamol inhaler PRN",           ["HEALTH_CONDITION", "MEDICATION"]],
+  ["Hypertension; Lisinopril 10 mg daily",     ["HEALTH_CONDITION", "MEDICATION"]],
+  ["Sickle cell trait; annual screening",      ["HEALTH_CONDITION"]],
+  ["Coeliac disease; gluten-free diet",        ["HEALTH_CONDITION", "HEALTH_CONDITION"]],
+  ["the server has 512 mb of memory",          []],                 // not a dose
+
+  // Names.
+  ["my name is Jean-Luc Tremblay",             ["PERSON_NAME"]],
+  ["Patient: Priya Raman",                     ["PERSON_NAME"]],
+  ["please email Marcus Webb about it",        ["PERSON_NAME"]],
+  ["Siobhan O'Leary called",                   ["PERSON_NAME"]],
+  ["we met on Victoria Street",                []],                 // place, not a person
+  ["ask Elena Vasquez to review",              ["PERSON_NAME"]],
+  ["BC PHN 9875 012 447",                      ["BC_HEALTH_CARD"]],
+
+  // False-positive guards: technical prose must survive untouched, or the tool
+  // becomes unusable next to an AI coding assistant.
+  ["she lives in Victoria BC",                 []],                 // all-caps is not a surname
+  ["the Jordan curve theorem",                 []],                 // lowercase next word
+  ["check the Amy API reference",              []],
+  ["deploy version 1.2.3.4 tonight",           []],
+  ["set the timeout to 500 ms",                []],
+  ["the server has 16 g of RAM",               []],
+
   // Known, accepted gaps - documented rather than fixed. If a future change
   // starts catching these, that is an improvement; update the expectation.
   ["DR514345",                                 []],                 // unlabelled passport number
-  ["999000192",                                []],                 // US routing number (own checksum, not Luhn)
-  ["MRN 4471982",                              []],                 // medical record number
+  ["999000192",                                []],                 // bare routing number: no label, fails ABA
 ];
 
 const explain = process.argv.includes("--explain");

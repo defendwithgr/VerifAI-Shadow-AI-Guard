@@ -10,8 +10,11 @@ personal information out of prompts before they reach an approved AI vendor.
 - **Just-in-time PII redaction.** On approved sites, the prompt field is rewritten
   before submission: emails, phone numbers, SINs, SSNs, card numbers (Luhn-checked),
   IBANs, Ontario and Quebec health cards, passports, Canadian and UK postcodes,
-  addresses, IPs and labelled dates of birth become `[REDACTED_<TYPE>]`. Each rule
-  carries the regulation it maps to (PIPEDA, Law 25, GDPR, CCPA, HIPAA, GLBA, PCI-DSS).
+  addresses, IPs and labelled dates of birth become `[REDACTED_<TYPE>]`. Also
+  personal names, health conditions and medication (GDPR Article 9 special
+  category), and label-anchored identifiers — medical record, bank account,
+  routing number, UK sort code, Alberta and BC health numbers. Each rule carries
+  the regulation it maps to (PIPEDA, Law 25, GDPR, CCPA, HIPAA, GLBA, PCI-DSS).
 - **Audit dashboard.** Activity and redaction logs with search, action and date
   filters, sortable columns, an overview of counts and trends, and CSV / JSON / PDF
   export. Logs stay in browser storage; nothing is written to disk unless exported.
@@ -23,8 +26,10 @@ every file passes a syntax check, but the in-page capture paths and the dashboar
 still need a manual pass. See the verification section of
 [SECURITY-REVIEW.md](SECURITY-REVIEW.md).
 
-Known gaps, including personal names and health conditions, are listed in section 2
-of that review. Read it before deploying this anywhere real.
+Name detection is best-effort and will miss names it does not know — it is not a
+reliable control on its own, and section 1.9 of the review explains why. Bulk
+tabular data pasted wholesale is still the main gap (section 2.1). Read the review
+before deploying this anywhere real.
 
 ## Layout
 
@@ -55,7 +60,8 @@ node tests/pii-rules.test.js            # assertions
 node tests/pii-rules.test.js --explain  # also print which rule claimed what
 ```
 
-41 cases: one per rule, records drawn from realistic synthetic data, and the known
+65 cases: one per rule, records drawn from realistic synthetic data, false-positive
+guards for technical prose, and the known
 gaps recorded as explicit expect-nothing cases — so if a future change starts
 catching one of them, the test fails and asks to be updated.
 

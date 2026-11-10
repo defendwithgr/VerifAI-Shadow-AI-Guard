@@ -109,27 +109,56 @@ redaction and its toast fired on unrelated sites. Narrowed to `lovable.dev` and
 left untouched: whether Lovable is an approved tool is a policy decision, not a
 code one.
 
+### 1.9 Names, health information and label-anchored identifiers — added
+
+The gaps recorded in 2.1 of the first revision are now largely closed, using
+three techniques the original rule set did not have.
+
+**Label-anchored identifiers.** MRN, bank account, routing number, UK sort code,
+and Alberta and BC health numbers have no distinguishing shape — a bare 9-digit
+number could be anything. These rules match the *label* and redact only the
+*value*, using lookbehind so the label is never consumed. (Consuming it is what
+made `Passport Number` redact itself; see 1.4.)
+
+**Health information** — GDPR Article 9 special category, and PHI under HIPAA and
+PHIPA — is detected three ways, because a condition or drug name has no shape to
+match: a lexicon of ~110 conditions and treatments, a dose pattern
+(`Metformin 500 mg BID`), a dose form (`Salbutamol inhaler PRN`), and distinctive
+drug endings (`-formin`, `-pril`, `-statin`) for a mention with no dose.
+
+**Personal names** work two ways. Labelled (`my name is …`, `Patient: …`) is
+high-precision and is the realistic shape in a typed prompt. Unlabelled needs a
+gazetteer of given names followed by a capitalised surname, and that carries two
+honest limits: any such list is partial and culturally skewed, so a miss means
+nothing at all; and a given name that is also a place over-redacts. Guards are in
+place — a following street type, institution or all-caps token (`Victoria BC`,
+`Amy API`) does not make a person — and the whole pass can be switched off with
+`DETECT_UNLABELLED_NAMES` in `pii.js` if the over-redaction proves worse than the
+leak. **It should not be treated as reliable name detection.** Doing that properly
+needs named-entity recognition, which does not fit a regex content script.
+
 ---
 
 ## 2. Open findings
 
-### 2.1 Whole PII categories have no rules — High
+### 2.1 Bulk tabular data pasted wholesale — High
 
-The sample data contains these, and none are detected:
+Label anchoring works on prose, which is how PII appears in a typed prompt
+("my routing number is …"). It cannot work on a pasted table whose header row
+sits far from its values. In `test-data/Sample_User_Details.docx` the following
+are still not detected, for exactly that reason:
 
-| Category | Example | Note |
+| Category | Example | Why |
 |---|---|---|
-| **Personal names** | `Jean-Luc Tremblay` | the largest gap; regex cannot do this reliably, and a name list is the usual answer |
-| **Health conditions / medication** | `Type 2 diabetes; Metformin 500 mg BID` | PHI under HIPAA and PHIPA — arguably the most serious omission for a tool claiming HIPAA coverage |
-| Bank account numbers | `000123456789` | no standard shape; needs a length/context policy |
-| US routing numbers | `999000192` | has its own ABA checksum, not Luhn |
-| Medical record numbers | `MRN 4471982` | label-anchored rule would work |
-| Unlabelled passport numbers | `DR514345` | too generic without a nearby label |
-| UK sort codes | `04-00-75` | |
-| Alberta health numbers | `AHCIP 61820 4473` | |
+| Unlabelled passport numbers | `DR514345`, `GBR884210` | two or three letters plus digits is the shape of countless product codes; matching it would redact half of any technical prompt |
+| Bare bank account numbers | `000123456789` | a 10–17 digit run with no label. Matching it generally would hit Unix timestamps in ms, which appear constantly in prompts to an AI coding tool |
+| Bare routing numbers | `999000192` | 9 digits, no label. The ABA checksum would qualify them, but the synthetic records fail it — the same trap as the SIN in 1.2, so a checksum must never be the only gate |
 
-These were left alone deliberately. Each needs a decision about how much
-over-redaction is acceptable, and that is a policy call rather than a coding one.
+Chasing these with shape-only rules would make the tool unusable beside Lovable,
+which is an approved AI coding tool. The better control for bulk data is not a
+better regex: **the `PASTE` action is already logged with its finding count**, so
+a policy could alert on, or block, a large paste into an AI prompt regardless of
+what the rules recognise inside it. That is the recommended next feature.
 
 ### 2.2 Deployment is user-defeatable — High
 
@@ -167,17 +196,19 @@ each is a one-line revert if it proves annoying in practice.
 
 ## 3. Verification
 
-`tests/pii-rules.test.js` covers 41 cases: one per rule, the real records from
+`tests/pii-rules.test.js` covers 65 cases: one per rule, the real records from
 the sample data, and the accepted gaps in 2.1 recorded as explicit
 expect-nothing cases, so that if a future change starts catching them the test
-fails and asks to be updated.
+fails and asks to be updated. It also carries false-positive guards — technical
+prose such as `Victoria BC`, `the Jordan curve theorem`, `version 1.2.3.4` and
+`set the timeout to 500 ms` must come through untouched.
 
 ```
 node tests/pii-rules.test.js            # assertions
 node tests/pii-rules.test.js --explain  # also prints which rule claimed what
 ```
 
-All 41 pass. Every extension file passes `node --check`, and `manifest.json`
+All 65 pass. Every extension file passes `node --check`, and `manifest.json`
 parses.
 
 **Still unverified:** everything that needs a browser — the new capture paths in
