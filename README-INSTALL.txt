@@ -65,7 +65,9 @@ CHECK THAT IT WORKS (1 minute)
    shield > "Open dashboard". You will see four tabs:
    "Overview", "AI Activities", "Redacted PII" and "Settings".
    "Overview" opens first: headline counts, activity over the last 14 days,
-   and the top AI tools, PII types and actions. The two log tabs have search,
+   and the top AI tools, PII types and actions. Click any number, day or bar
+   to open exactly the rows behind it; the filter shows as a tag with an x to
+   remove it. The two log tabs have search,
    action and date filters, sortable columns, click a row for the raw entry,
    and CSV / JSON / PDF download of whatever rows are on screen.
 4. Still on gemini.google.com, check the other ways text can go out:

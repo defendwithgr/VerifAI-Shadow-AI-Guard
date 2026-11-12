@@ -171,6 +171,25 @@ reason given in 1.8. Covered by `tests/lists.test.js`.
 not access-controlled. On a managed fleet that belongs in enterprise policy
 (`chrome.storage.managed`), alongside the deployment point in 2.2.
 
+### 1.11 Redaction damaged the text around it — Low
+
+Found by looking at rendered output rather than by any test, which is why the
+harness now also checks exact output for a set of cases, not only which types
+were found.
+
+- The card rule allowed a separator after *every* digit, including the last, so
+  it consumed the following space: `card 4111 … 1111 expires` became
+  `card [REDACTED_CREDIT_CARD]expires`. Present since the original build.
+  Separators are now allowed only between digits.
+- The passport and date-of-birth rules consumed their labels (`Passport No:`
+  vanished), unlike every later label rule. Both now use lookbehind, so the
+  label stays and only the value is replaced.
+
+The dashboard's day boundaries also moved from UTC to the viewer's local
+calendar, with table timestamps displayed locally to match; stored and exported
+values remain ISO UTC. Under UTC days, an evening event appeared on the next
+day's column, and the chart's last column was tomorrow.
+
 ---
 
 ## 2. Open findings
@@ -230,7 +249,7 @@ each is a one-line revert if it proves annoying in practice.
 
 ## 3. Verification
 
-`tests/pii-rules.test.js` covers 65 cases: one per rule, the real records from
+`tests/pii-rules.test.js` covers 75 cases: one per rule, the real records from
 the sample data, and the accepted gaps in 2.1 recorded as explicit
 expect-nothing cases, so that if a future change starts catching them the test
 fails and asks to be updated. It also carries false-positive guards — technical
@@ -242,14 +261,20 @@ node tests/pii-rules.test.js            # assertions
 node tests/pii-rules.test.js --explain  # also prints which rule claimed what
 ```
 
-All 65 pass. `tests/lists.test.js` runs `background.js` against an in-memory fake
+All 75 pass, including 10 exact-output checks (1.11). `tests/lists.test.js` runs `background.js` against an in-memory fake
 of the Chrome APIs it uses and covers the list logic in 1.10 — 11 cases, all
 passing, including the approved-subdomain case at both the network and logging
 layers, and a policy change attempted from inside a web page. Every extension
 file passes `node --check`, and `manifest.json` parses.
 
-**Still unverified:** everything that needs a browser — the new capture paths in
-`monitor.js`, the Overview and Settings tabs, dynamic injection on a newly
-approved tool, and whether redaction still lands before the approved AI tool
-reads the field. Before release, work through the "CHECK THAT IT WORKS" section
+The dashboard's Overview drill-down was exercised in headless Chrome against the
+single-file build: every tile, day column and bar was clicked, and all 39 opened
+exactly the number of rows they display; removing the filter chip restored the
+full table. That covers the dashboard code, fed by demo data rather than by the
+extension's service worker.
+
+**Still unverified:** everything that needs the extension running inside a
+browser — the capture paths in `monitor.js`, the Settings tab against the real
+service worker, dynamic injection on a newly approved tool, and whether
+redaction lands before the approved AI tool reads the field. Before release, work through the "CHECK THAT IT WORKS" section
 of `README-INSTALL.txt` and add a drag-and-drop and a Ctrl+Enter case to it.

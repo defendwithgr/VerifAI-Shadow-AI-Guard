@@ -115,7 +115,7 @@
   const RULES = [
     { type: "EMAIL", laws: "PIPEDA, GDPR, CCPA", re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
     { type: "IBAN", laws: "GDPR, PSD2", re: /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b/g },
-    { type: "CREDIT_CARD", laws: "PCI-DSS, GLBA, PIPEDA", re: /\b(?:\d[ -]?){13,19}\b/g, check: isCard },
+    { type: "CREDIT_CARD", laws: "PCI-DSS, GLBA, PIPEDA", re: /\b\d(?:[ -]?\d){12,18}\b/g, check: isCard },
     { type: "ON_HEALTH_CARD", laws: "PHIPA (Ontario), PIPEDA", re: /\b\d{4}[- ]\d{3}[- ]\d{3}[- ]?[A-Z]{2}\b/gi },
     { type: "QC_HEALTH_CARD", laws: "Law 25 (Quebec), PIPEDA", re: /\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/g },
     { type: "US_SSN", laws: "CCPA, GLBA, HIPAA", re: /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g },
@@ -123,14 +123,14 @@
     // Luhn, which is what keeps this from flagging every 9-digit order number.
     { type: "CA_SIN", laws: "PIPEDA, Law 25", re: /\b\d{3}[- ]?\d{3}[- ]?\d{3}\b/g, check: isSin },
     { type: "UK_NINO", laws: "UK GDPR, DPA 2018", re: /\b[A-CEGHJ-PR-TW-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b/g },
-    { type: "PASSPORT", laws: "GDPR, PIPEDA, CCPA", re: /\b(?:passport(?:\s*(?:no|number|#))?[:\s#]*)(?=[A-Z0-9]*\d)[A-Z0-9]{6,9}\b/gi },
+    { type: "PASSPORT", laws: "GDPR, PIPEDA, CCPA", re: /(?<=\bpassport(?:\s*(?:no|number|#))?[:\s#]{1,3})(?=[A-Z0-9]*\d)[A-Z0-9]{6,9}\b/gi },
     // Separators optional: a pasted "4165550123" is as much PII as "416-555-0123".
     // This does flag bare 10-digit numbers, which we accept as over-redaction.
     { type: "PHONE", laws: "PIPEDA, GDPR, CCPA, TCPA", re: /(?<!\d)(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g },
     // Not preceded by "v" or "version", so semantic version numbers such as
     // "version 1.2.3.4" survive. Prompts to AI coding tools are full of them.
     { type: "IP_ADDRESS", laws: "GDPR (online identifier), CCPA", re: /(?<!\bv)(?<!\bversion\s)\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g },
-    { type: "DATE_OF_BIRTH", laws: "HIPAA, GDPR, PIPEDA", re: /\b(?:dob|date of birth|born)[:\s]*\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b/gi },
+    { type: "DATE_OF_BIRTH", laws: "HIPAA, GDPR, PIPEDA", re: /(?<=\b(?:dob|date of birth|born)[:\s]{1,3})\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b/gi },
     { type: "CA_POSTAL_CODE", laws: "PIPEDA", re: /\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][ -]?\d[ABCEGHJ-NPRSTV-Z]\d\b/gi },
     { type: "UK_POSTCODE", laws: "UK GDPR, DPA 2018", re: /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/g },
     { type: "US_ZIP", laws: "HIPAA (geo identifier)", re: /\b\d{5}-\d{4}\b/g },

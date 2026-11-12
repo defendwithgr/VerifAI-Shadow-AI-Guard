@@ -32,6 +32,7 @@
     const d = new Date();
     d.setDate(d.getDate() - Math.floor(Math.pow(Math.random(), 1.4) * 14));
     d.setHours(Math.floor(Math.random() * 24), Math.floor(Math.random() * 60));
+    if (d > Date.now()) d.setTime(Date.now() - Math.random() * 6 * 3600e3);   // never in the future
     const id = "demo" + i, action = pick(ACTIONS), tool = pick(TOOLS), ts = d.toISOString();
     const typed = action === "PROMPT_SUBMITTED" || action === "PASTE";
     const text = typed ? SAMPLES[i % SAMPLES.length] : "";

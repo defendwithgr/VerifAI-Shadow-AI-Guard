@@ -18,7 +18,8 @@ personal information out of prompts before they reach an approved AI vendor.
   routing number, UK sort code, Alberta and BC health numbers. Each rule carries
   the regulation it maps to (PIPEDA, Law 25, GDPR, CCPA, HIPAA, GLBA, PCI-DSS).
 - **Audit dashboard.** Activity and redaction logs with search, action and date
-  filters, sortable columns, an overview of counts and trends, and CSV / JSON / PDF
+  filters, sortable columns, an overview of counts and trends in which every tile,
+  day and bar opens exactly the rows it counts, and CSV / JSON / PDF
   export. Logs stay in browser storage; nothing is written to disk unless exported.
 
 ## Status
@@ -46,7 +47,7 @@ extension/            the Manifest V3 extension
   exporters.js        CSV / JSON / dependency-free PDF writers
   blocked.html/.js    interstitial shown on a blocked navigation
 tests/                unit tests: redaction rules, and list/policy logic
-tools/                build script for the single-file dashboard
+tools/                build scripts: installer zip, single-file dashboard
 dist/                 packaged installer zip + portable single-file dashboard
 install.sh            macOS / Linux installer
 install-windows.ps1   Windows installer
@@ -89,9 +90,21 @@ node tools/build-dashboard.js
 ships, so the live export path has no duplicate copy to drift from. The single
 file is a build output.
 
+## Building
+
+```bash
+bash tools/build-installer.sh     # dist/verifai-soc-installer-<version>.zip
+node tools/build-dashboard.js     # dist/verifai-dashboard.html
+```
+
+The installer script names the zip from the manifest version and replaces the
+previous one, so `dist/` only ever holds the current build; earlier builds are in
+git history. It includes files by name, so dev material such as `tests/` and
+`tools/` cannot end up in what users download.
+
 ## Installing for testing
 
-Unpack `dist/verifai-soc-installer_v4.zip` and follow `README-INSTALL.txt`, or load
+Unpack `dist/verifai-soc-installer-<version>.zip` and follow `README-INSTALL.txt`, or load
 the `extension/` folder directly via `chrome://extensions` → Developer mode →
 Load unpacked.
 

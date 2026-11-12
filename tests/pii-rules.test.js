@@ -96,6 +96,21 @@ const CASES = [
   ["999000192",                                []],                 // bare routing number: no label, fails ABA
 ];
 
+// Exact output checks: finding the right type is not enough if the surrounding
+// text is damaged. The card rule once swallowed the space after the number.
+const OUTPUTS = [
+  ["card 4111 1111 1111 1111 expires",         "card [REDACTED_CREDIT_CARD] expires"],
+  ["card 4111-1111-1111-1111, thanks",         "card [REDACTED_CREDIT_CARD], thanks"],
+  ["sin 046-581-209 today",                    "sin [REDACTED_CA_SIN] today"],
+  ["call 416-555-0123 now",                    "call [REDACTED_PHONE] now"],
+  ["mail a@example.com now",                   "mail [REDACTED_EMAIL] now"],
+  ["Passport No: DR514345 ok",                 "Passport No: [REDACTED_PASSPORT] ok"],   // label kept, like every label rule
+  ["DOB: 1990-05-12 ok",                       "DOB: [REDACTED_DATE_OF_BIRTH] ok"],
+  ["routing number 999000192 ok",              "routing number [REDACTED_ROUTING_NUMBER] ok"],
+  ["Metformin 500 mg BID then",                "[REDACTED_MEDICATION] then"],
+  ["ask Marcus Webb today",                    "ask [REDACTED_PERSON_NAME] today"],
+];
+
 const explain = process.argv.includes("--explain");
 let pass = 0, fail = 0;
 
@@ -127,5 +142,11 @@ for (const [text, expected] of CASES) {
     console.log();
   }
 }
-console.log(`${pass} passed, ${fail} failed, ${CASES.length} total`);
+for (const [text, want] of OUTPUTS) {
+  const got = redact(text).redacted;
+  if (got === want) { pass++; continue; }
+  fail++;
+  console.log(`FAIL  ${JSON.stringify(text)}\n      expected output: ${JSON.stringify(want)}\n      got:             ${JSON.stringify(got)}\n`);
+}
+console.log(`${pass} passed, ${fail} failed, ${CASES.length + OUTPUTS.length} total`);
 process.exit(fail ? 1 : 0);

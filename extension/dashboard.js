@@ -2,6 +2,9 @@ let tab = "ov", data = { ai: [], pii: [], totals: { ai: 0, pii: 0 }, max: 0 };
 let lists = { allowed: [], blocked: [], defaults: { allowed: [], blocked: [] } };
 let sort = { col: "timestamp", dir: -1 };
 const expanded = new Set();                   // ids of rows expanded to full detail
+// A drill-down from the Overview: one column restricted to a set of values. It
+// is shown as a removable chip, so the table is never filtered invisibly.
+let drill = null;                             // { tab, col, vals, label }
 const COLS = {
   ai: ["timestamp", "tool", "action", "detail", "prompt_redacted", "pii_found", "url"],
   pii: ["timestamp", "tool", "pii_type", "laws", "original_length", "redacted_text"],
@@ -15,7 +18,8 @@ function visible() {
   const cols = COLS[tab];
   const rows = data[tab].filter((r) => {
     if (tab === "ai" && act && r.action !== act) return false;
-    const day = String(r.timestamp || "").slice(0, 10);
+    if (drill && drill.tab === tab && !drill.vals.includes(r[drill.col])) return false;
+    const day = dayOf(r);
     if (from && day < from) return false;
     if (to && day > to) return false;
     return !q || cols.some((c) => String(r[c] ?? "").toLowerCase().includes(q));
@@ -55,6 +59,7 @@ function render() {
   if (tab === "ov") return renderOverview();
   if (tab === "set") return renderLists();
   syncActions();
+  renderDrillChip();
 
   // Logs live only in storage now, so say plainly when older entries have been dropped.
   const held = data[tab].length, total = Math.max(data.totals[tab] || 0, held), rows = visible();
@@ -68,7 +73,12 @@ function render() {
   const cols = COLS[tab], arrow = (c) => (sort.col === c ? (sort.dir < 0 ? " ▼" : " ▲") : "");
   const head = cols.map((c) => `<th data-c="${c}">${c}${arrow(c)}</th>`).join("");
   const body = rows.map((r) => {
-    const cells = cols.map((c) => `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`).join("");
+    // Timestamps display in local time to match the day filters; the stored and
+    // exported value stays ISO UTC, and is on hover.
+    const cell = (c) => c === "timestamp"
+      ? `<td class="clip" title="${esc(r[c])}">${esc(localStamp(r[c]))}</td>`
+      : `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`;
+    const cells = cols.map(cell).join("");
     const det = expanded.has(r.id)
       ? `<tr class="det"><td colspan="${cols.length}"><pre>${esc(JSON.stringify(r, null, 2))}</pre></td></tr>`
       : "";
@@ -95,7 +105,15 @@ function render() {
 // ---------------------------------------------------------------------------
 const DAYS = 14;
 const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "K" : n.toLocaleString());
-const dayOf = (r) => String(r.timestamp || "").slice(0, 10);
+// Days are the viewer's local calendar days. Timestamps are stored in UTC, so a
+// raw slice of the ISO string would put an evening event on the next day.
+const pad2 = (n) => String(n).padStart(2, "0");
+const localDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const dayOf = (r) => (r.timestamp ? localDay(new Date(r.timestamp)) : "");
+const localStamp = (ts) => {
+  const d = new Date(ts);
+  return isNaN(d) ? String(ts ?? "") : `${localDay(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+};
 
 function inDateRange(r) {
   const day = dayOf(r), from = $("from").value, to = $("to").value;
@@ -112,17 +130,22 @@ function tally(rows, key) {
 // rather than growing the chart.
 function topN(pairs, n = 7) {
   if (pairs.length <= n) return pairs;
-  const tail = pairs.slice(n - 1).reduce((sum, [, c]) => sum + c, 0);
-  return [...pairs.slice(0, n - 1), ["Other", tail]];
+  const rest = pairs.slice(n - 1);
+  const tail = rest.reduce((sum, [, c]) => sum + c, 0);
+  return [...pairs.slice(0, n - 1), ["Other", tail, rest.map(([name]) => name)]];
 }
 
-function bars(id, pairs, noun) {
+// `target` says which tab and column a bar drills into, and what to call it.
+function bars(id, pairs, noun, target) {
   const total = pairs.reduce((sum, [, c]) => sum + c, 0);
   if (!total) { $(id).innerHTML = '<p class="empty sm">Nothing recorded yet.</p>'; return; }
   const max = Math.max(...pairs.map(([, c]) => c));
-  $(id).innerHTML = '<ul class="bars">' + pairs.map(([name, c]) => {
-    const share = Math.round((c / total) * 100), tip = `${name} · ${c} ${noun} · ${share}%`;
-    return `<li tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}">`
+  $(id).innerHTML = '<ul class="bars">' + pairs.map(([name, c, folded]) => {
+    const share = Math.round((c / total) * 100), tip = `${name} · ${c} ${noun} · ${share}% · click for the rows`;
+    const vals = folded || [name];
+    const label = folded ? `${target.label}: ${folded.length} others` : `${target.label}: ${name}`;
+    const spec = { tab: target.tab, col: target.col, vals, label };
+    return `<li tabindex="0" role="button" aria-label="${esc(tip)}" data-tip="${esc(tip)}" data-drill="${esc(JSON.stringify(spec))}">`
       + `<span class="bl">${esc(name)}</span>`
       + `<span class="bw"><i style="width:${((c / max) * 100).toFixed(1)}%"></i></span>`
       + `<b class="bv">${fmt(c)}</b></li>`;
@@ -132,16 +155,19 @@ function bars(id, pairs, noun) {
 function columns(id, rows) {
   const byDay = new Map();
   for (const r of rows) { const d = dayOf(r); byDay.set(d, (byDay.get(d) || 0) + 1); }
+  // Key and label come from the same local date, so a column always opens the
+  // day it is labelled with.
   const series = [];
   for (let i = DAYS - 1; i >= 0; i--) {
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i);
+    const key = localDay(d);
     series.push([String(d.getDate()), byDay.get(key) || 0, key]);
   }
   const max = Math.max(1, ...series.map(([, c]) => c));
   $(id).innerHTML = '<div class="cols">' + series.map(([label, c, key]) => {
-    const tip = `${key} · ${c} activit${c === 1 ? "y" : "ies"}`;
-    return `<div class="col" tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}">`
+    const tip = `${key} · ${c} activit${c === 1 ? "y" : "ies"} · click for the rows`;
+    const spec = { tab: "ai", day: key };
+    return `<div class="col" tabindex="0" role="button" aria-label="${esc(tip)}" data-tip="${esc(tip)}" data-drill="${esc(JSON.stringify(spec))}">`
       + `<i style="height:${((c / max) * 100).toFixed(1)}%"></i><span>${label}</span></div>`;
   }).join("") + "</div>";
 }
@@ -169,19 +195,50 @@ function renderOverview() {
   const ai = data.ai.filter(inDateRange), pii = data.pii.filter(inDateRange);
   const count = (...actions) => ai.filter((r) => actions.includes(r.action)).length;
   const tiles = [
-    ["Activities", ai.length],
-    ["Blocked attempts", count("BLOCKED", "BLOCKED_EMBED")],
-    ["Prompts submitted", count("PROMPT_SUBMITTED")],
-    ["PII items redacted", pii.length],
+    ["Activities", ai.length, { tab: "ai" }],
+    ["Blocked attempts", count("BLOCKED", "BLOCKED_EMBED"),
+      { tab: "ai", col: "action", vals: ["BLOCKED", "BLOCKED_EMBED"], label: "Action: blocked attempts" }],
+    ["Prompts submitted", count("PROMPT_SUBMITTED"),
+      { tab: "ai", col: "action", vals: ["PROMPT_SUBMITTED"], label: "Action: PROMPT_SUBMITTED" }],
+    ["PII items redacted", pii.length, { tab: "pii" }],
   ];
-  $("kpis").innerHTML = tiles.map(([k, v]) =>
-    `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${fmt(v)}</div></div>`).join("");
+  $("kpis").innerHTML = tiles.map(([k, v, spec]) =>
+    `<div class="kpi" tabindex="0" role="button" aria-label="${esc(`${k}: ${v}. Click for the rows`)}" data-drill="${esc(JSON.stringify(spec))}">`
+    + `<div class="k">${esc(k)}</div><div class="v">${fmt(v)}</div></div>`).join("");
 
   columns("chDay", ai);
-  bars("chTool", topN(tally(ai, (r) => r.tool)), "activities");
-  bars("chPii", topN(tally(pii, (r) => r.pii_type)), "redactions");
-  bars("chAct", topN(tally(ai, (r) => r.action)), "activities");
+  bars("chTool", topN(tally(ai, (r) => r.tool)), "activities", { tab: "ai", col: "tool", label: "Tool" });
+  bars("chPii", topN(tally(pii, (r) => r.pii_type)), "redactions", { tab: "pii", col: "pii_type", label: "PII type" });
+  bars("chAct", topN(tally(ai, (r) => r.action)), "activities", { tab: "ai", col: "action", label: "Action" });
   wireTips($("ovpane"));
+  wireDrills($("ovpane"));
+}
+
+// Clicking (or Enter/Space on) any mark opens its tab showing exactly the rows
+// it counted: same date range, same exact match. The free-text search and the
+// action menu are cleared, since either would silently shrink the result.
+function wireDrills(root) {
+  root.querySelectorAll("[data-drill]").forEach((n) => {
+    const go = () => {
+      const spec = JSON.parse(n.dataset.drill);
+      $("tip").hidden = true;
+      $("q").value = "";
+      $("act").value = "";
+      if (spec.day) { $("from").value = spec.day; $("to").value = spec.day; }
+      drill = spec.col ? { tab: spec.tab, col: spec.col, vals: spec.vals, label: spec.label } : null;
+      showTab(spec.tab);
+    };
+    n.onclick = go;
+    n.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+}
+
+function renderDrillChip() {
+  const on = drill && drill.tab === tab, chip = $("drill");
+  chip.hidden = !on;
+  if (!on) return;
+  chip.innerHTML = `${esc(drill.label)} <button aria-label="Remove this filter">&times;</button>`;
+  chip.querySelector("button").onclick = () => { drill = null; render(); };
 }
 
 function renderLists() {
@@ -222,15 +279,18 @@ function load(force) {
   if (tab === "set") chrome.runtime.sendMessage({ type: "GET_LISTS" }, (res) => { if (res) { lists = res; renderLists(); } });
 }
 
-document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
-  tab = b.dataset.t;
-  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
+function showTab(t) {
+  tab = t;
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x.dataset.t === t));
   sort = { col: "timestamp", dir: -1 };
   expanded.clear();
   load(true);
-});
+  scrollTo(0, 0);
+}
+// Picking a tab by hand starts clean, rather than carrying a drill-down along.
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { drill = null; showTab(b.dataset.t); });
 ["q", "act", "from", "to"].forEach((id) => $(id).oninput = render);
-$("reset").onclick = () => { ["q", "from", "to"].forEach((id) => $(id).value = ""); $("act").value = ""; render(); };
+$("reset").onclick = () => { ["q", "from", "to"].forEach((id) => $(id).value = ""); $("act").value = ""; drill = null; render(); };
 $("adda").onclick = () => send("ADD_ALLOW", $("adom").value, "aerr", "adom");
 $("adom").onkeydown = (e) => { if (e.key === "Enter") $("adda").click(); };
 $("addb").onclick = () => send("ADD_BLOCK", $("dom").value, "err", "dom");

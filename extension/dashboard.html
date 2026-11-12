@@ -53,6 +53,14 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 .cols .col:focus-visible{outline:2px solid #fbbf24}
 .cols .col i{display:block;width:100%;background:#f59e0b;border-radius:4px 4px 0 0;min-height:2px}
 .cols .col span{color:#94a3b8;font-size:10px;margin-top:4px}
+/* Every mark on the Overview opens the rows behind it. */
+[data-drill]{cursor:pointer}
+ul.bars li[data-drill]:hover .bw i,.cols .col[data-drill]:hover i{filter:brightness(1.18)}
+ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
+.kpi[data-drill]:hover,.kpi[data-drill]:focus-visible{border-color:#f59e0b;outline:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:999px;background:#f59e0b22;border:1px solid #f59e0b;color:#fbbf24;font:12px system-ui}
+.chip[hidden]{display:none}
+.bar .chip button{border:0;padding:0 6px;background:transparent;color:#fbbf24;font:16px/1 system-ui;cursor:pointer}
 #tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .pane.wide{max-width:none}
 .pane{padding:8px 32px 32px;max-width:720px}
@@ -88,6 +96,7 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
   <label>from <input id="from" type="date"></label>
   <label>to <input id="to" type="date"></label>
   <button id="reset">Reset</button>
+  <span class="chip" id="drill" hidden></span>
   <span class="sp"></span>
   <button data-f="csv" data-hide-ov>Download CSV</button>
   <button data-f="json" data-hide-ov>Download JSON</button>

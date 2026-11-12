@@ -53,6 +53,14 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 .cols .col:focus-visible{outline:2px solid #fbbf24}
 .cols .col i{display:block;width:100%;background:#f59e0b;border-radius:4px 4px 0 0;min-height:2px}
 .cols .col span{color:#94a3b8;font-size:10px;margin-top:4px}
+/* Every mark on the Overview opens the rows behind it. */
+[data-drill]{cursor:pointer}
+ul.bars li[data-drill]:hover .bw i,.cols .col[data-drill]:hover i{filter:brightness(1.18)}
+ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
+.kpi[data-drill]:hover,.kpi[data-drill]:focus-visible{border-color:#f59e0b;outline:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:999px;background:#f59e0b22;border:1px solid #f59e0b;color:#fbbf24;font:12px system-ui}
+.chip[hidden]{display:none}
+.bar .chip button{border:0;padding:0 6px;background:transparent;color:#fbbf24;font:16px/1 system-ui;cursor:pointer}
 #tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .pane.wide{max-width:none}
 .pane{padding:8px 32px 32px;max-width:720px}
@@ -88,6 +96,7 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
   <label>from <input id="from" type="date"></label>
   <label>to <input id="to" type="date"></label>
   <button id="reset">Reset</button>
+  <span class="chip" id="drill" hidden></span>
   <span class="sp"></span>
   <button data-f="csv" data-hide-ov>Download CSV</button>
   <button data-f="json" data-hide-ov>Download JSON</button>
@@ -310,7 +319,7 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
   const RULES = [
     { type: "EMAIL", laws: "PIPEDA, GDPR, CCPA", re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
     { type: "IBAN", laws: "GDPR, PSD2", re: /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b/g },
-    { type: "CREDIT_CARD", laws: "PCI-DSS, GLBA, PIPEDA", re: /\b(?:\d[ -]?){13,19}\b/g, check: isCard },
+    { type: "CREDIT_CARD", laws: "PCI-DSS, GLBA, PIPEDA", re: /\b\d(?:[ -]?\d){12,18}\b/g, check: isCard },
     { type: "ON_HEALTH_CARD", laws: "PHIPA (Ontario), PIPEDA", re: /\b\d{4}[- ]\d{3}[- ]\d{3}[- ]?[A-Z]{2}\b/gi },
     { type: "QC_HEALTH_CARD", laws: "Law 25 (Quebec), PIPEDA", re: /\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/g },
     { type: "US_SSN", laws: "CCPA, GLBA, HIPAA", re: /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g },
@@ -318,14 +327,14 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
     // Luhn, which is what keeps this from flagging every 9-digit order number.
     { type: "CA_SIN", laws: "PIPEDA, Law 25", re: /\b\d{3}[- ]?\d{3}[- ]?\d{3}\b/g, check: isSin },
     { type: "UK_NINO", laws: "UK GDPR, DPA 2018", re: /\b[A-CEGHJ-PR-TW-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b/g },
-    { type: "PASSPORT", laws: "GDPR, PIPEDA, CCPA", re: /\b(?:passport(?:\s*(?:no|number|#))?[:\s#]*)(?=[A-Z0-9]*\d)[A-Z0-9]{6,9}\b/gi },
+    { type: "PASSPORT", laws: "GDPR, PIPEDA, CCPA", re: /(?<=\bpassport(?:\s*(?:no|number|#))?[:\s#]{1,3})(?=[A-Z0-9]*\d)[A-Z0-9]{6,9}\b/gi },
     // Separators optional: a pasted "4165550123" is as much PII as "416-555-0123".
     // This does flag bare 10-digit numbers, which we accept as over-redaction.
     { type: "PHONE", laws: "PIPEDA, GDPR, CCPA, TCPA", re: /(?<!\d)(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g },
     // Not preceded by "v" or "version", so semantic version numbers such as
     // "version 1.2.3.4" survive. Prompts to AI coding tools are full of them.
     { type: "IP_ADDRESS", laws: "GDPR (online identifier), CCPA", re: /(?<!\bv)(?<!\bversion\s)\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g },
-    { type: "DATE_OF_BIRTH", laws: "HIPAA, GDPR, PIPEDA", re: /\b(?:dob|date of birth|born)[:\s]*\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b/gi },
+    { type: "DATE_OF_BIRTH", laws: "HIPAA, GDPR, PIPEDA", re: /(?<=\b(?:dob|date of birth|born)[:\s]{1,3})\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b/gi },
     { type: "CA_POSTAL_CODE", laws: "PIPEDA", re: /\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][ -]?\d[ABCEGHJ-NPRSTV-Z]\d\b/gi },
     { type: "UK_POSTCODE", laws: "UK GDPR, DPA 2018", re: /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/g },
     { type: "US_ZIP", laws: "HIPAA (geo identifier)", re: /\b\d{5}-\d{4}\b/g },
@@ -417,6 +426,7 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
     const d = new Date();
     d.setDate(d.getDate() - Math.floor(Math.pow(Math.random(), 1.4) * 14));
     d.setHours(Math.floor(Math.random() * 24), Math.floor(Math.random() * 60));
+    if (d > Date.now()) d.setTime(Date.now() - Math.random() * 6 * 3600e3);   // never in the future
     const id = "demo" + i, action = pick(ACTIONS), tool = pick(TOOLS), ts = d.toISOString();
     const typed = action === "PROMPT_SUBMITTED" || action === "PASTE";
     const text = typed ? SAMPLES[i % SAMPLES.length] : "";
@@ -483,6 +493,9 @@ let tab = "ov", data = { ai: [], pii: [], totals: { ai: 0, pii: 0 }, max: 0 };
 let lists = { allowed: [], blocked: [], defaults: { allowed: [], blocked: [] } };
 let sort = { col: "timestamp", dir: -1 };
 const expanded = new Set();                   // ids of rows expanded to full detail
+// A drill-down from the Overview: one column restricted to a set of values. It
+// is shown as a removable chip, so the table is never filtered invisibly.
+let drill = null;                             // { tab, col, vals, label }
 const COLS = {
   ai: ["timestamp", "tool", "action", "detail", "prompt_redacted", "pii_found", "url"],
   pii: ["timestamp", "tool", "pii_type", "laws", "original_length", "redacted_text"],
@@ -496,7 +509,8 @@ function visible() {
   const cols = COLS[tab];
   const rows = data[tab].filter((r) => {
     if (tab === "ai" && act && r.action !== act) return false;
-    const day = String(r.timestamp || "").slice(0, 10);
+    if (drill && drill.tab === tab && !drill.vals.includes(r[drill.col])) return false;
+    const day = dayOf(r);
     if (from && day < from) return false;
     if (to && day > to) return false;
     return !q || cols.some((c) => String(r[c] ?? "").toLowerCase().includes(q));
@@ -536,6 +550,7 @@ function render() {
   if (tab === "ov") return renderOverview();
   if (tab === "set") return renderLists();
   syncActions();
+  renderDrillChip();
 
   // Logs live only in storage now, so say plainly when older entries have been dropped.
   const held = data[tab].length, total = Math.max(data.totals[tab] || 0, held), rows = visible();
@@ -549,7 +564,12 @@ function render() {
   const cols = COLS[tab], arrow = (c) => (sort.col === c ? (sort.dir < 0 ? " ▼" : " ▲") : "");
   const head = cols.map((c) => `<th data-c="${c}">${c}${arrow(c)}</th>`).join("");
   const body = rows.map((r) => {
-    const cells = cols.map((c) => `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`).join("");
+    // Timestamps display in local time to match the day filters; the stored and
+    // exported value stays ISO UTC, and is on hover.
+    const cell = (c) => c === "timestamp"
+      ? `<td class="clip" title="${esc(r[c])}">${esc(localStamp(r[c]))}</td>`
+      : `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`;
+    const cells = cols.map(cell).join("");
     const det = expanded.has(r.id)
       ? `<tr class="det"><td colspan="${cols.length}"><pre>${esc(JSON.stringify(r, null, 2))}</pre></td></tr>`
       : "";
@@ -576,7 +596,15 @@ function render() {
 // ---------------------------------------------------------------------------
 const DAYS = 14;
 const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "K" : n.toLocaleString());
-const dayOf = (r) => String(r.timestamp || "").slice(0, 10);
+// Days are the viewer's local calendar days. Timestamps are stored in UTC, so a
+// raw slice of the ISO string would put an evening event on the next day.
+const pad2 = (n) => String(n).padStart(2, "0");
+const localDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const dayOf = (r) => (r.timestamp ? localDay(new Date(r.timestamp)) : "");
+const localStamp = (ts) => {
+  const d = new Date(ts);
+  return isNaN(d) ? String(ts ?? "") : `${localDay(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+};
 
 function inDateRange(r) {
   const day = dayOf(r), from = $("from").value, to = $("to").value;
@@ -593,17 +621,22 @@ function tally(rows, key) {
 // rather than growing the chart.
 function topN(pairs, n = 7) {
   if (pairs.length <= n) return pairs;
-  const tail = pairs.slice(n - 1).reduce((sum, [, c]) => sum + c, 0);
-  return [...pairs.slice(0, n - 1), ["Other", tail]];
+  const rest = pairs.slice(n - 1);
+  const tail = rest.reduce((sum, [, c]) => sum + c, 0);
+  return [...pairs.slice(0, n - 1), ["Other", tail, rest.map(([name]) => name)]];
 }
 
-function bars(id, pairs, noun) {
+// `target` says which tab and column a bar drills into, and what to call it.
+function bars(id, pairs, noun, target) {
   const total = pairs.reduce((sum, [, c]) => sum + c, 0);
   if (!total) { $(id).innerHTML = '<p class="empty sm">Nothing recorded yet.</p>'; return; }
   const max = Math.max(...pairs.map(([, c]) => c));
-  $(id).innerHTML = '<ul class="bars">' + pairs.map(([name, c]) => {
-    const share = Math.round((c / total) * 100), tip = `${name} · ${c} ${noun} · ${share}%`;
-    return `<li tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}">`
+  $(id).innerHTML = '<ul class="bars">' + pairs.map(([name, c, folded]) => {
+    const share = Math.round((c / total) * 100), tip = `${name} · ${c} ${noun} · ${share}% · click for the rows`;
+    const vals = folded || [name];
+    const label = folded ? `${target.label}: ${folded.length} others` : `${target.label}: ${name}`;
+    const spec = { tab: target.tab, col: target.col, vals, label };
+    return `<li tabindex="0" role="button" aria-label="${esc(tip)}" data-tip="${esc(tip)}" data-drill="${esc(JSON.stringify(spec))}">`
       + `<span class="bl">${esc(name)}</span>`
       + `<span class="bw"><i style="width:${((c / max) * 100).toFixed(1)}%"></i></span>`
       + `<b class="bv">${fmt(c)}</b></li>`;
@@ -613,16 +646,19 @@ function bars(id, pairs, noun) {
 function columns(id, rows) {
   const byDay = new Map();
   for (const r of rows) { const d = dayOf(r); byDay.set(d, (byDay.get(d) || 0) + 1); }
+  // Key and label come from the same local date, so a column always opens the
+  // day it is labelled with.
   const series = [];
   for (let i = DAYS - 1; i >= 0; i--) {
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i);
+    const key = localDay(d);
     series.push([String(d.getDate()), byDay.get(key) || 0, key]);
   }
   const max = Math.max(1, ...series.map(([, c]) => c));
   $(id).innerHTML = '<div class="cols">' + series.map(([label, c, key]) => {
-    const tip = `${key} · ${c} activit${c === 1 ? "y" : "ies"}`;
-    return `<div class="col" tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}">`
+    const tip = `${key} · ${c} activit${c === 1 ? "y" : "ies"} · click for the rows`;
+    const spec = { tab: "ai", day: key };
+    return `<div class="col" tabindex="0" role="button" aria-label="${esc(tip)}" data-tip="${esc(tip)}" data-drill="${esc(JSON.stringify(spec))}">`
       + `<i style="height:${((c / max) * 100).toFixed(1)}%"></i><span>${label}</span></div>`;
   }).join("") + "</div>";
 }
@@ -650,19 +686,50 @@ function renderOverview() {
   const ai = data.ai.filter(inDateRange), pii = data.pii.filter(inDateRange);
   const count = (...actions) => ai.filter((r) => actions.includes(r.action)).length;
   const tiles = [
-    ["Activities", ai.length],
-    ["Blocked attempts", count("BLOCKED", "BLOCKED_EMBED")],
-    ["Prompts submitted", count("PROMPT_SUBMITTED")],
-    ["PII items redacted", pii.length],
+    ["Activities", ai.length, { tab: "ai" }],
+    ["Blocked attempts", count("BLOCKED", "BLOCKED_EMBED"),
+      { tab: "ai", col: "action", vals: ["BLOCKED", "BLOCKED_EMBED"], label: "Action: blocked attempts" }],
+    ["Prompts submitted", count("PROMPT_SUBMITTED"),
+      { tab: "ai", col: "action", vals: ["PROMPT_SUBMITTED"], label: "Action: PROMPT_SUBMITTED" }],
+    ["PII items redacted", pii.length, { tab: "pii" }],
   ];
-  $("kpis").innerHTML = tiles.map(([k, v]) =>
-    `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${fmt(v)}</div></div>`).join("");
+  $("kpis").innerHTML = tiles.map(([k, v, spec]) =>
+    `<div class="kpi" tabindex="0" role="button" aria-label="${esc(`${k}: ${v}. Click for the rows`)}" data-drill="${esc(JSON.stringify(spec))}">`
+    + `<div class="k">${esc(k)}</div><div class="v">${fmt(v)}</div></div>`).join("");
 
   columns("chDay", ai);
-  bars("chTool", topN(tally(ai, (r) => r.tool)), "activities");
-  bars("chPii", topN(tally(pii, (r) => r.pii_type)), "redactions");
-  bars("chAct", topN(tally(ai, (r) => r.action)), "activities");
+  bars("chTool", topN(tally(ai, (r) => r.tool)), "activities", { tab: "ai", col: "tool", label: "Tool" });
+  bars("chPii", topN(tally(pii, (r) => r.pii_type)), "redactions", { tab: "pii", col: "pii_type", label: "PII type" });
+  bars("chAct", topN(tally(ai, (r) => r.action)), "activities", { tab: "ai", col: "action", label: "Action" });
   wireTips($("ovpane"));
+  wireDrills($("ovpane"));
+}
+
+// Clicking (or Enter/Space on) any mark opens its tab showing exactly the rows
+// it counted: same date range, same exact match. The free-text search and the
+// action menu are cleared, since either would silently shrink the result.
+function wireDrills(root) {
+  root.querySelectorAll("[data-drill]").forEach((n) => {
+    const go = () => {
+      const spec = JSON.parse(n.dataset.drill);
+      $("tip").hidden = true;
+      $("q").value = "";
+      $("act").value = "";
+      if (spec.day) { $("from").value = spec.day; $("to").value = spec.day; }
+      drill = spec.col ? { tab: spec.tab, col: spec.col, vals: spec.vals, label: spec.label } : null;
+      showTab(spec.tab);
+    };
+    n.onclick = go;
+    n.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+}
+
+function renderDrillChip() {
+  const on = drill && drill.tab === tab, chip = $("drill");
+  chip.hidden = !on;
+  if (!on) return;
+  chip.innerHTML = `${esc(drill.label)} <button aria-label="Remove this filter">&times;</button>`;
+  chip.querySelector("button").onclick = () => { drill = null; render(); };
 }
 
 function renderLists() {
@@ -703,15 +770,18 @@ function load(force) {
   if (tab === "set") chrome.runtime.sendMessage({ type: "GET_LISTS" }, (res) => { if (res) { lists = res; renderLists(); } });
 }
 
-document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
-  tab = b.dataset.t;
-  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
+function showTab(t) {
+  tab = t;
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x.dataset.t === t));
   sort = { col: "timestamp", dir: -1 };
   expanded.clear();
   load(true);
-});
+  scrollTo(0, 0);
+}
+// Picking a tab by hand starts clean, rather than carrying a drill-down along.
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { drill = null; showTab(b.dataset.t); });
 ["q", "act", "from", "to"].forEach((id) => $(id).oninput = render);
-$("reset").onclick = () => { ["q", "from", "to"].forEach((id) => $(id).value = ""); $("act").value = ""; render(); };
+$("reset").onclick = () => { ["q", "from", "to"].forEach((id) => $(id).value = ""); $("act").value = ""; drill = null; render(); };
 $("adda").onclick = () => send("ADD_ALLOW", $("adom").value, "aerr", "adom");
 $("adom").onkeydown = (e) => { if (e.key === "Enter") $("adda").click(); };
 $("addb").onclick = () => send("ADD_BLOCK", $("dom").value, "err", "dom");
