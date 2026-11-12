@@ -3,8 +3,10 @@
 A Chromium browser extension that enforces an AI tool allow-list and strips
 personal information out of prompts before they reach an approved AI vendor.
 
-- **Allow-list enforcement.** Only Gemini, AI Studio and Lovable are permitted.
-  ~35 other AI services are blocked by default, and every attempt is logged.
+- **Configurable allow and deny lists.** Administrators choose which AI tools are
+  approved and which are blocked, from the dashboard's Settings tab. Defaults:
+  Gemini, AI Studio and Lovable approved; ~35 other AI services blocked. Every
+  blocked attempt, and every change to either list, is logged.
   Blocking covers both navigation and background requests, so an AI API called
   from inside another page is stopped too.
 - **Just-in-time PII redaction.** On approved sites, the prompt field is rewritten
@@ -39,11 +41,11 @@ extension/            the Manifest V3 extension
   background.js       service worker: block rules, logging, retention
   pii.js              the redaction rules
   monitor.js          content script: capture and redact in the page
-  dashboard.html/.js  options page: overview, logs, block list
+  dashboard.html/.js  options page: overview, logs, settings
   popup.html/.js      toolbar panel
   exporters.js        CSV / JSON / dependency-free PDF writers
-  blocked.html        interstitial shown on a blocked navigation
-tests/                unit tests for the redaction rules
+  blocked.html/.js    interstitial shown on a blocked navigation
+tests/                unit tests: redaction rules, and list/policy logic
 tools/                build script for the single-file dashboard
 dist/                 packaged installer zip + portable single-file dashboard
 install.sh            macOS / Linux installer
@@ -57,8 +59,9 @@ SECURITY-REVIEW.md    code review, fixes applied, open findings
 No dependencies, no install step:
 
 ```bash
-node tests/pii-rules.test.js            # assertions
+node tests/pii-rules.test.js            # redaction rules
 node tests/pii-rules.test.js --explain  # also print which rule claimed what
+node tests/lists.test.js                # approved/blocked lists, against a fake Chrome
 ```
 
 65 cases: one per rule, records drawn from realistic synthetic data, false-positive

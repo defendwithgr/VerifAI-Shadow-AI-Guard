@@ -28,7 +28,7 @@ tr.det pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px ui-mono
 .BLOCKED,.BLOCKED_EMBED{color:#f87171;font-weight:700}
 .ALLOWED_VISIT,.PROMPT_SUBMITTED{color:#4ade80;font-weight:700}
 .PASTE,.FILE_UPLOAD{color:#fbbf24;font-weight:700}
-.BLOCKLIST_ADD,.BLOCKLIST_REMOVE{color:#60a5fa;font-weight:700}
+.BLOCKLIST_ADD,.BLOCKLIST_REMOVE,.ALLOWLIST_ADD,.ALLOWLIST_REMOVE,.SETTINGS_RESET{color:#60a5fa;font-weight:700}
 .empty{padding:32px;color:#94a3b8}
 .empty.sm{padding:8px 0;font-size:12px}
 /* Overview: KPI row of stat tiles, then one card per breakdown. */
@@ -61,10 +61,16 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 .add input{flex:1;padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;font:14px system-ui}
 .add button{padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
 .err{color:#f87171;font-size:13px;min-height:18px}
-#bllist{list-style:none;padding:0;margin:16px 0 0}
-#bllist li{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border:1px solid #1f2a44;border-radius:6px;margin-bottom:6px;background:#111a2e;font:13px ui-monospace,monospace}
-#bllist button{padding:5px 12px;border-radius:6px;border:1px solid #f87171;background:transparent;color:#f87171;cursor:pointer;font:12px system-ui}
-#bllist button:hover{background:#f8717122}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px}
+.dlist{list-style:none;padding:0;margin:12px 0 0;max-height:420px;overflow:auto}
+.dlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #1f2a44;border-radius:6px;margin-bottom:6px;background:#0b1220;font:13px ui-monospace,monospace}
+.dlist li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlist .tag{margin-left:8px;color:#94a3b8;font:11px system-ui}
+.dlist button{flex:none;padding:5px 12px;border-radius:6px;border:1px solid #f87171;background:transparent;color:#f87171;cursor:pointer;font:12px system-ui}
+.dlist button:hover{background:#f8717122}
+.card .add{margin:0}
+.count{color:#94a3b8;font-weight:400;font-size:12px;margin-left:6px}
+.linkbtn{background:none;border:0;color:#fbbf24;cursor:pointer;font:13px system-ui;padding:0;text-decoration:underline}
 </style></head>
 <body>
 <header><h1><img src="icons/icon48.png" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1><span id="sum"></span></header>
@@ -73,7 +79,7 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
   <button class="tab on" data-t="ov">Overview</button>
   <button class="tab" data-t="ai">AI Activities</button>
   <button class="tab" data-t="pii">Redacted PII</button>
-  <button class="tab" data-t="bl">Block AI</button>
+  <button class="tab" data-t="set">Settings</button>
 </div>
 
 <div class="bar" id="tools">
@@ -106,12 +112,26 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 
 <div id="tip" hidden></div>
 
-<div class="pane" id="blpane" hidden>
-  <p class="hint">Blocked sites redirect to the VerifAI block page and every attempt is logged.
-  Gemini, AI Studio and Lovable are approved AI agents and cannot be blocked.</p>
-  <div class="add"><input id="dom" placeholder="example-ai.com" autocomplete="off"><button id="addb">Block AI</button></div>
-  <div class="err" id="err"></div>
-  <ul id="bllist"></ul>
+<div class="pane wide" id="setpane" hidden>
+  <p class="hint">Approved AI agents are allowed, and every prompt sent to them goes through PII redaction.
+  Blocked AI agents redirect to the VerifAI block page, and every attempt is logged. A site on neither list
+  is left alone. Adding a site to one list takes it off the other. Changes apply at once &mdash; reload any
+  AI tab that is already open so redaction starts there.</p>
+  <div class="lists">
+    <section class="card">
+      <h3>Approved AI agents<span class="count" id="acount"></span></h3>
+      <div class="add"><input id="adom" placeholder="e.g. chatgpt.com" autocomplete="off" aria-label="Website to approve"><button id="adda">Approve</button></div>
+      <div class="err" id="aerr"></div>
+      <ul class="dlist" id="alist"></ul>
+    </section>
+    <section class="card">
+      <h3>Blocked AI agents<span class="count" id="bcount"></span></h3>
+      <div class="add"><input id="dom" placeholder="e.g. newchatbot.ai" autocomplete="off" aria-label="Website to block"><button id="addb">Block</button></div>
+      <div class="err" id="err"></div>
+      <ul class="dlist" id="bllist"></ul>
+    </section>
+  </div>
+  <p class="hint" style="margin-top:16px"><button class="linkbtn" id="resetlists">Reset both lists to the defaults</button></p>
 </div>
 
 <script src="exporters.js"></script>

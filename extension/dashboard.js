@@ -1,4 +1,5 @@
-let tab = "ov", data = { ai: [], pii: [], totals: { ai: 0, pii: 0 }, max: 0 }, blocklist = [];
+let tab = "ov", data = { ai: [], pii: [], totals: { ai: 0, pii: 0 }, max: 0 };
+let lists = { allowed: [], blocked: [], defaults: { allowed: [], blocked: [] } };
 let sort = { col: "timestamp", dir: -1 };
 const expanded = new Set();                   // ids of rows expanded to full detail
 const COLS = {
@@ -40,10 +41,10 @@ function syncActions() {
 
 function render() {
   const logs = tab === "ai" || tab === "pii";
-  $("tools").hidden = tab === "bl";
+  $("tools").hidden = tab === "set";
   $("out").hidden = !logs;
   $("ret").hidden = !logs;
-  $("blpane").hidden = tab !== "bl";
+  $("setpane").hidden = tab !== "set";
   $("ovpane").hidden = tab !== "ov";
   // The search box, exports and Clear only make sense against a table of rows.
   document.querySelectorAll("[data-hide-ov]").forEach((n) => { n.style.display = tab === "ov" ? "none" : ""; });
@@ -52,7 +53,7 @@ function render() {
   const blocked = data.ai.filter((r) => r.action === "BLOCKED" || r.action === "BLOCKED_EMBED").length;
   $("sum").textContent = `${data.ai.length} activities · ${blocked} blocked · ${data.pii.length} PII redactions`;
   if (tab === "ov") return renderOverview();
-  if (tab === "bl") return renderBlocklist();
+  if (tab === "set") return renderLists();
   syncActions();
 
   // Logs live only in storage now, so say plainly when older entries have been dropped.
@@ -183,18 +184,31 @@ function renderOverview() {
   wireTips($("ovpane"));
 }
 
-function renderBlocklist() {
-  $("bllist").innerHTML = blocklist.length
-    ? [...blocklist].sort().map((d) => `<li><span>${esc(d)}</span><button data-d="${esc(d)}">Remove</button></li>`).join("")
-    : '<li><span>No sites blocked.</span></li>';
-  $("bllist").querySelectorAll("button[data-d]").forEach((b) => b.onclick = () => send("REMOVE_BLOCK", b.dataset.d));
+function renderLists() {
+  // Defaults are marked, so it is clear what "Reset" brings back.
+  const row = (d, defs, removeType) => `<li><span>${esc(d)}${defs.includes(d) ? '<span class="tag">default</span>' : ""}</span>`
+    + `<button data-d="${esc(d)}" data-t="${removeType}">Remove</button></li>`;
+  const fill = (id, items, defs, removeType, empty) => {
+    $(id).innerHTML = items.length ? [...items].sort().map((d) => row(d, defs, removeType)).join("") : `<li><span>${empty}</span></li>`;
+  };
+  fill("alist", lists.allowed, lists.defaults.allowed, "REMOVE_ALLOW",
+    "No approved AI agents. Every AI site not blocked is simply unmonitored.");
+  fill("bllist", lists.blocked, lists.defaults.blocked, "REMOVE_BLOCK", "No sites blocked.");
+  $("acount").textContent = `(${lists.allowed.length})`;
+  $("bcount").textContent = `(${lists.blocked.length})`;
+  document.querySelectorAll("#setpane button[data-d]").forEach((b) => b.onclick = () => {
+    const errId = b.dataset.t === "REMOVE_ALLOW" ? "aerr" : "err";
+    send(b.dataset.t, b.dataset.d, errId, null);
+  });
 }
 
-function send(type, domain) {
+function send(type, domain, errId, inputId) {
   chrome.runtime.sendMessage({ type, domain }, (res) => {
-    $("err").textContent = (res && res.error) || "";
-    if (res && res.list) { blocklist = res.list; renderBlocklist(); }
-    if (res && !res.error) $("dom").value = "";
+    $("aerr").textContent = "";
+    $("err").textContent = "";
+    if (res && res.error) { $(errId).textContent = res.error; return; }
+    if (res && res.allowed) { lists = res; renderLists(); }
+    if (inputId) $(inputId).value = "";
   });
 }
 
@@ -205,7 +219,7 @@ function load(force) {
     data = d;
     if (force || s !== sig) { sig = s; render(); }
   });
-  if (tab === "bl") chrome.runtime.sendMessage({ type: "GET_BLOCKLIST" }, ({ list }) => { blocklist = list; renderBlocklist(); });
+  if (tab === "set") chrome.runtime.sendMessage({ type: "GET_LISTS" }, (res) => { if (res) { lists = res; renderLists(); } });
 }
 
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
@@ -217,8 +231,12 @@ document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
 });
 ["q", "act", "from", "to"].forEach((id) => $(id).oninput = render);
 $("reset").onclick = () => { ["q", "from", "to"].forEach((id) => $(id).value = ""); $("act").value = ""; render(); };
-$("addb").onclick = () => send("ADD_BLOCK", $("dom").value);
+$("adda").onclick = () => send("ADD_ALLOW", $("adom").value, "aerr", "adom");
+$("adom").onkeydown = (e) => { if (e.key === "Enter") $("adda").click(); };
+$("addb").onclick = () => send("ADD_BLOCK", $("dom").value, "err", "dom");
 $("dom").onkeydown = (e) => { if (e.key === "Enter") $("addb").click(); };
+$("resetlists").onclick = () => confirm("Reset both lists to the defaults? Every site you added or removed is undone.")
+  && send("RESET_LISTS", "", "err", "dom");
 
 // Downloads are user-initiated only, and export exactly the rows on screen.
 document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {

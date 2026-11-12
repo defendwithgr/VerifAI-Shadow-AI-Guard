@@ -28,7 +28,7 @@ tr.det pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px ui-mono
 .BLOCKED,.BLOCKED_EMBED{color:#f87171;font-weight:700}
 .ALLOWED_VISIT,.PROMPT_SUBMITTED{color:#4ade80;font-weight:700}
 .PASTE,.FILE_UPLOAD{color:#fbbf24;font-weight:700}
-.BLOCKLIST_ADD,.BLOCKLIST_REMOVE{color:#60a5fa;font-weight:700}
+.BLOCKLIST_ADD,.BLOCKLIST_REMOVE,.ALLOWLIST_ADD,.ALLOWLIST_REMOVE,.SETTINGS_RESET{color:#60a5fa;font-weight:700}
 .empty{padding:32px;color:#94a3b8}
 .empty.sm{padding:8px 0;font-size:12px}
 /* Overview: KPI row of stat tiles, then one card per breakdown. */
@@ -61,10 +61,16 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 .add input{flex:1;padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;font:14px system-ui}
 .add button{padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
 .err{color:#f87171;font-size:13px;min-height:18px}
-#bllist{list-style:none;padding:0;margin:16px 0 0}
-#bllist li{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border:1px solid #1f2a44;border-radius:6px;margin-bottom:6px;background:#111a2e;font:13px ui-monospace,monospace}
-#bllist button{padding:5px 12px;border-radius:6px;border:1px solid #f87171;background:transparent;color:#f87171;cursor:pointer;font:12px system-ui}
-#bllist button:hover{background:#f8717122}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px}
+.dlist{list-style:none;padding:0;margin:12px 0 0;max-height:420px;overflow:auto}
+.dlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #1f2a44;border-radius:6px;margin-bottom:6px;background:#0b1220;font:13px ui-monospace,monospace}
+.dlist li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlist .tag{margin-left:8px;color:#94a3b8;font:11px system-ui}
+.dlist button{flex:none;padding:5px 12px;border-radius:6px;border:1px solid #f87171;background:transparent;color:#f87171;cursor:pointer;font:12px system-ui}
+.dlist button:hover{background:#f8717122}
+.card .add{margin:0}
+.count{color:#94a3b8;font-weight:400;font-size:12px;margin-left:6px}
+.linkbtn{background:none;border:0;color:#fbbf24;cursor:pointer;font:13px system-ui;padding:0;text-decoration:underline}
 </style></head>
 <body>
 <header><h1><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAIiUExURf7+/v///////vz9/t/s/u30/v/+/tbn/qbL/a3P/fb6/u/2/77Y/pXA/ZnD/aHI/dPl/fj7/vT4/vD2/vH3/7zX/pjC/bbU/ury/vf6/tbn/bLS/eTv/r/a/avO/qnM/uzz/v3+/83h/pvG/uDu/qTK/drp/tDj/oS3/cfb9/39/fr6+/z9/fr7+/j5+vj4+vX29/b4+unz//z9//T5//L3/6TK/tnp/vb5/8Xd/vP4//7+/8Lb/nKs/rTO9bG1w/n5+u3u8ZGYrPf3+bG2xMDEz/v7/MXJ06+1w3yEmq7C4EeW/9Dk/7PT/6PK/6rO/t3r/vH2/36z/o++/ebx/rTT/mSl/rHS/+jq7padsPj4+X2GncPH0nmCmr3BzYOMooSNorC1w3uEm4uTqH6HnUNPbmyb3V+k/5LB/6fM/5bD/73Z/sjf/m2r/myp/l6h/p/H/ufo7Jeesbm9ymRvioOMoaasvFVhf2t1j213kYGJoKGnuHuDmmJxkkmS9man/1Od/5HA//D2/6jN/ajN/ur0/8rg/mOk/pC+/qmvvl1ohbm+ytnc43B6k4GKoKOpur7CzpifsGZ/q3+0+97s/42+/4K4/63Q/7rT98DH1vX199Ll/uz0/+Hj6JKZreLk6fHy9e7v8u7y9/j7//z7/Li9yp+ltuvs8NfZ4ZOardLV3cfL1ZifssbK1Lq+y5edsd3f5crN152jtfT09re7yMLG0YKPJvsAAAABYktHRAH/Ai3eAAAAB3RJTUUH6gocERI2gd5OzwAAAid6VFh0UmF3IHByb2ZpbGUgdHlwZSB4bXAAADiNnVRbktwwCPzXKXIEGRBYx/FY0l+q8pnjp0H2jHd2dlK7dpUfAhpoHunv7z/pl1+mlHjnYatlXZT1psWEspIWNa3auZH1cbvdBhnOqwpOqBgXaZylWRaG7qo1yWqbwbCwbdKLKN4AZIYREQ/uvNvKm60KM23uShfK/q+7dmOXcUtEiEV0eBS8TcFdfQDKgQgaylshEdEnkCkLoNUEd+YNhsPiom7Qoq4DikaDF65+4ysz4Ul4tgmCN1tNwIVvW6m5B5dfY0AAIATpklbL0KyIvSOmQ45sCM4Qf3I6nchruCBwTAdOuLHgLQZSO2BBBSRF5a5V/BlAZ3IO4umhfguECpa6unrDWYnaIlXU9dkxok1AZJZZE3FluUIfwDOtC2dgRVDVIYeEJV0hgsSMG4wFqQ3/IJjMeXufcHqd8fd5iqpxL9WrwzuC/QHR7jb9wMzTvHNzUpOCXu+X6tMVkHvh6A1CxUoRgxG6vj8VgDGp/VGGdNYhYjBvPniPNiR/X+DtAm8HPOonHrl6Z0fwUITJiA4W9R6pytJchq8l2PuUzjWb9D4dB3g/LudApe9N1KuBmvGlF33sw9sfy+UxJjBZLPsuoM75bNQTCD3giy1KjTSKmw/ductj4jKtsgfx7pI9bWePMk7nZO6JavAQqF+D/p+r9FFp7sDj7NOC9fMXG97bN9YIYSPGdk7/AOqGbIkMMlnBAAAAOXRFWHRDb250YWluc0FpR2VuZXJhdGVkQ29udGVudDpDb250YWluc0FpR2VuZXJhdGVkQ29udGVudABZZXP+j0E4AAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTEwLTI4VDE3OjE4OjI3KzAwOjAwCYJJVQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMC0yOFQxNzoxODoyNyswMDowMHjf8ekAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTAtMjhUMTc6MTg6NTMrMDA6MDDRQP08AAAAZHRFWHRJcHRjNHhtcEV4dDpEaWdpdGFsU291cmNlVHlwZQBodHRwOi8vY3YuaXB0Yy5vcmcvbmV3c2NvZGVzL2RpZ2l0YWxzb3VyY2V0eXBlL3RyYWluZWRBbGdvcml0aG1pY01lZGlhk8207QAAACh0RVh0eG1wOkNyZWF0b3JUb29sAENhbnZhIChMaWdodHNwZWVkIExvY2FsKRxIMokAAAFlSURBVEjHY2DAChgZqA+INJMRN4NYc2nh+uELRlJoMTGRppyZhZWNsDJGBGDn4OQC2sHGRpwGbh5eDj5+AUEmIWFiNIiIiolLSEpK8UvLyAqzEaFBTl4BTCsqKatAheByTNg0qKpBaHUNTTYtbUYdXRBHT9/A0MjYxBSqH0WDmbmFpRWjtY2tnb2Do5OziyuDGyOju4enl7ePrx82Df4BgUHBIaFh4RGRUVrRMbFx8QmJSckpqWnpGZlZWDQoZudYm+fm5RcYFxY5MBaXlJaVV1RWVdfU1tU3NGYhKYdpaGpuaWVsa+8wYYzpZGR07Oru6e3rT5wwcdLkKVOnTUfVANZi3DZj5izG2XMY586bD5Rd4Ma40NHB2cFgERfjYtPFWGxgZFyydNlyRsYVK1cxYgA2bMEKNGP1mrXr1m+AeRBmKiN67kMyaeOmNfMJZ04kDZu3bHUjLrXCdGkRVj4KRsEogAEAUPlJQ784nUsAAAAASUVORK5CYII=" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1><span id="sum"></span></header>
@@ -73,7 +79,7 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
   <button class="tab on" data-t="ov">Overview</button>
   <button class="tab" data-t="ai">AI Activities</button>
   <button class="tab" data-t="pii">Redacted PII</button>
-  <button class="tab" data-t="bl">Block AI</button>
+  <button class="tab" data-t="set">Settings</button>
 </div>
 
 <div class="bar" id="tools">
@@ -106,12 +112,26 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 
 <div id="tip" hidden></div>
 
-<div class="pane" id="blpane" hidden>
-  <p class="hint">Blocked sites redirect to the VerifAI block page and every attempt is logged.
-  Gemini, AI Studio and Lovable are approved AI agents and cannot be blocked.</p>
-  <div class="add"><input id="dom" placeholder="example-ai.com" autocomplete="off"><button id="addb">Block AI</button></div>
-  <div class="err" id="err"></div>
-  <ul id="bllist"></ul>
+<div class="pane wide" id="setpane" hidden>
+  <p class="hint">Approved AI agents are allowed, and every prompt sent to them goes through PII redaction.
+  Blocked AI agents redirect to the VerifAI block page, and every attempt is logged. A site on neither list
+  is left alone. Adding a site to one list takes it off the other. Changes apply at once &mdash; reload any
+  AI tab that is already open so redaction starts there.</p>
+  <div class="lists">
+    <section class="card">
+      <h3>Approved AI agents<span class="count" id="acount"></span></h3>
+      <div class="add"><input id="adom" placeholder="e.g. chatgpt.com" autocomplete="off" aria-label="Website to approve"><button id="adda">Approve</button></div>
+      <div class="err" id="aerr"></div>
+      <ul class="dlist" id="alist"></ul>
+    </section>
+    <section class="card">
+      <h3>Blocked AI agents<span class="count" id="bcount"></span></h3>
+      <div class="add"><input id="dom" placeholder="e.g. newchatbot.ai" autocomplete="off" aria-label="Website to block"><button id="addb">Block</button></div>
+      <div class="err" id="err"></div>
+      <ul class="dlist" id="bllist"></ul>
+    </section>
+  </div>
+  <p class="hint" style="margin-top:16px"><button class="linkbtn" id="resetlists">Reset both lists to the defaults</button></p>
 </div>
 
 <script>
@@ -408,21 +428,30 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
       pii_type: f.type, laws: f.laws, original_length: f.length, redacted_text: redacted }));
   }
 
-  let blocklist = ["chatgpt.com", "claude.ai", "perplexity.ai", "poe.com", "deepseek.com", "grok.com"];
+  const DEFAULTS = { allowed: ["gemini.google.com", "aistudio.google.com", "lovable.dev"],
+    blocked: ["chatgpt.com", "claude.ai", "perplexity.ai", "poe.com", "deepseek.com", "grok.com"] };
+  let lists = structuredClone(DEFAULTS);
+  const listsReply = () => ({ ...structuredClone(lists), defaults: DEFAULTS });
+  const VALID = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+  const move = (domain, into, from) => {
+    const d = String(domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[\/?#]/)[0];
+    if (!VALID.test(d)) return { error: "Enter a valid website, e.g. example-ai.com" };
+    lists[into] = [...new Set([...lists[into], d])];
+    lists[from] = lists[from].filter((x) => x !== d);
+    return listsReply();
+  };
   globalThis.chrome = {
     runtime: {
       openOptionsPage() {},
       sendMessage(msg, reply) {
         if (!reply) return;
         if (msg.type === "GET_LOGS") return reply({ ai, pii, totals: { ai: ai.length, pii: pii.length }, max: 50000 });
-        if (msg.type === "GET_BLOCKLIST") return reply({ list: blocklist });
-        if (msg.type === "ADD_BLOCK") {
-          const d = String(msg.domain || "").trim().toLowerCase();
-          if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return reply({ error: "Enter a valid website, e.g. example-ai.com" });
-          blocklist = [...new Set([...blocklist, d])];
-          return reply({ list: blocklist });
-        }
-        if (msg.type === "REMOVE_BLOCK") { blocklist = blocklist.filter((x) => x !== msg.domain); return reply({ list: blocklist }); }
+        if (msg.type === "GET_LISTS") return reply(listsReply());
+        if (msg.type === "ADD_ALLOW") return reply(move(msg.domain, "allowed", "blocked"));
+        if (msg.type === "ADD_BLOCK") return reply(move(msg.domain, "blocked", "allowed"));
+        if (msg.type === "REMOVE_ALLOW") { lists.allowed = lists.allowed.filter((x) => x !== msg.domain); return reply(listsReply()); }
+        if (msg.type === "REMOVE_BLOCK") { lists.blocked = lists.blocked.filter((x) => x !== msg.domain); return reply(listsReply()); }
+        if (msg.type === "RESET_LISTS") { lists = structuredClone(DEFAULTS); return reply(listsReply()); }
         if (msg.type === "CLEAR") { ai.length = 0; pii.length = 0; return reply(true); }
         return reply(true);
       },
@@ -440,7 +469,7 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 
   addEventListener("DOMContentLoaded", () => {
     const b = document.createElement("div");
-    b.textContent = "DEMO — synthetic sample data, not live logs";
+    b.textContent = "DEMO — synthetic sample data. Your real logs are in the VerifAI extension: click its shield icon, then Open dashboard.";
     b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:100;background:#f59e0b;color:#111;"
       + "font:600 12px system-ui;text-align:center;padding:5px";
     document.body.appendChild(b);
@@ -450,7 +479,8 @@ ul.bars li:focus-visible{outline:2px solid #fbbf24}
 
 </script>
 <script>
-let tab = "ov", data = { ai: [], pii: [], totals: { ai: 0, pii: 0 }, max: 0 }, blocklist = [];
+let tab = "ov", data = { ai: [], pii: [], totals: { ai: 0, pii: 0 }, max: 0 };
+let lists = { allowed: [], blocked: [], defaults: { allowed: [], blocked: [] } };
 let sort = { col: "timestamp", dir: -1 };
 const expanded = new Set();                   // ids of rows expanded to full detail
 const COLS = {
@@ -492,10 +522,10 @@ function syncActions() {
 
 function render() {
   const logs = tab === "ai" || tab === "pii";
-  $("tools").hidden = tab === "bl";
+  $("tools").hidden = tab === "set";
   $("out").hidden = !logs;
   $("ret").hidden = !logs;
-  $("blpane").hidden = tab !== "bl";
+  $("setpane").hidden = tab !== "set";
   $("ovpane").hidden = tab !== "ov";
   // The search box, exports and Clear only make sense against a table of rows.
   document.querySelectorAll("[data-hide-ov]").forEach((n) => { n.style.display = tab === "ov" ? "none" : ""; });
@@ -504,7 +534,7 @@ function render() {
   const blocked = data.ai.filter((r) => r.action === "BLOCKED" || r.action === "BLOCKED_EMBED").length;
   $("sum").textContent = `${data.ai.length} activities · ${blocked} blocked · ${data.pii.length} PII redactions`;
   if (tab === "ov") return renderOverview();
-  if (tab === "bl") return renderBlocklist();
+  if (tab === "set") return renderLists();
   syncActions();
 
   // Logs live only in storage now, so say plainly when older entries have been dropped.
@@ -635,18 +665,31 @@ function renderOverview() {
   wireTips($("ovpane"));
 }
 
-function renderBlocklist() {
-  $("bllist").innerHTML = blocklist.length
-    ? [...blocklist].sort().map((d) => `<li><span>${esc(d)}</span><button data-d="${esc(d)}">Remove</button></li>`).join("")
-    : '<li><span>No sites blocked.</span></li>';
-  $("bllist").querySelectorAll("button[data-d]").forEach((b) => b.onclick = () => send("REMOVE_BLOCK", b.dataset.d));
+function renderLists() {
+  // Defaults are marked, so it is clear what "Reset" brings back.
+  const row = (d, defs, removeType) => `<li><span>${esc(d)}${defs.includes(d) ? '<span class="tag">default</span>' : ""}</span>`
+    + `<button data-d="${esc(d)}" data-t="${removeType}">Remove</button></li>`;
+  const fill = (id, items, defs, removeType, empty) => {
+    $(id).innerHTML = items.length ? [...items].sort().map((d) => row(d, defs, removeType)).join("") : `<li><span>${empty}</span></li>`;
+  };
+  fill("alist", lists.allowed, lists.defaults.allowed, "REMOVE_ALLOW",
+    "No approved AI agents. Every AI site not blocked is simply unmonitored.");
+  fill("bllist", lists.blocked, lists.defaults.blocked, "REMOVE_BLOCK", "No sites blocked.");
+  $("acount").textContent = `(${lists.allowed.length})`;
+  $("bcount").textContent = `(${lists.blocked.length})`;
+  document.querySelectorAll("#setpane button[data-d]").forEach((b) => b.onclick = () => {
+    const errId = b.dataset.t === "REMOVE_ALLOW" ? "aerr" : "err";
+    send(b.dataset.t, b.dataset.d, errId, null);
+  });
 }
 
-function send(type, domain) {
+function send(type, domain, errId, inputId) {
   chrome.runtime.sendMessage({ type, domain }, (res) => {
-    $("err").textContent = (res && res.error) || "";
-    if (res && res.list) { blocklist = res.list; renderBlocklist(); }
-    if (res && !res.error) $("dom").value = "";
+    $("aerr").textContent = "";
+    $("err").textContent = "";
+    if (res && res.error) { $(errId).textContent = res.error; return; }
+    if (res && res.allowed) { lists = res; renderLists(); }
+    if (inputId) $(inputId).value = "";
   });
 }
 
@@ -657,7 +700,7 @@ function load(force) {
     data = d;
     if (force || s !== sig) { sig = s; render(); }
   });
-  if (tab === "bl") chrome.runtime.sendMessage({ type: "GET_BLOCKLIST" }, ({ list }) => { blocklist = list; renderBlocklist(); });
+  if (tab === "set") chrome.runtime.sendMessage({ type: "GET_LISTS" }, (res) => { if (res) { lists = res; renderLists(); } });
 }
 
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
@@ -669,8 +712,12 @@ document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
 });
 ["q", "act", "from", "to"].forEach((id) => $(id).oninput = render);
 $("reset").onclick = () => { ["q", "from", "to"].forEach((id) => $(id).value = ""); $("act").value = ""; render(); };
-$("addb").onclick = () => send("ADD_BLOCK", $("dom").value);
+$("adda").onclick = () => send("ADD_ALLOW", $("adom").value, "aerr", "adom");
+$("adom").onkeydown = (e) => { if (e.key === "Enter") $("adda").click(); };
+$("addb").onclick = () => send("ADD_BLOCK", $("dom").value, "err", "dom");
 $("dom").onkeydown = (e) => { if (e.key === "Enter") $("addb").click(); };
+$("resetlists").onclick = () => confirm("Reset both lists to the defaults? Every site you added or removed is undone.")
+  && send("RESET_LISTS", "", "err", "dom");
 
 // Downloads are user-initiated only, and export exactly the rows on screen.
 document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {

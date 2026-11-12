@@ -43,21 +43,30 @@
       pii_type: f.type, laws: f.laws, original_length: f.length, redacted_text: redacted }));
   }
 
-  let blocklist = ["chatgpt.com", "claude.ai", "perplexity.ai", "poe.com", "deepseek.com", "grok.com"];
+  const DEFAULTS = { allowed: ["gemini.google.com", "aistudio.google.com", "lovable.dev"],
+    blocked: ["chatgpt.com", "claude.ai", "perplexity.ai", "poe.com", "deepseek.com", "grok.com"] };
+  let lists = structuredClone(DEFAULTS);
+  const listsReply = () => ({ ...structuredClone(lists), defaults: DEFAULTS });
+  const VALID = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+  const move = (domain, into, from) => {
+    const d = String(domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[\/?#]/)[0];
+    if (!VALID.test(d)) return { error: "Enter a valid website, e.g. example-ai.com" };
+    lists[into] = [...new Set([...lists[into], d])];
+    lists[from] = lists[from].filter((x) => x !== d);
+    return listsReply();
+  };
   globalThis.chrome = {
     runtime: {
       openOptionsPage() {},
       sendMessage(msg, reply) {
         if (!reply) return;
         if (msg.type === "GET_LOGS") return reply({ ai, pii, totals: { ai: ai.length, pii: pii.length }, max: 50000 });
-        if (msg.type === "GET_BLOCKLIST") return reply({ list: blocklist });
-        if (msg.type === "ADD_BLOCK") {
-          const d = String(msg.domain || "").trim().toLowerCase();
-          if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return reply({ error: "Enter a valid website, e.g. example-ai.com" });
-          blocklist = [...new Set([...blocklist, d])];
-          return reply({ list: blocklist });
-        }
-        if (msg.type === "REMOVE_BLOCK") { blocklist = blocklist.filter((x) => x !== msg.domain); return reply({ list: blocklist }); }
+        if (msg.type === "GET_LISTS") return reply(listsReply());
+        if (msg.type === "ADD_ALLOW") return reply(move(msg.domain, "allowed", "blocked"));
+        if (msg.type === "ADD_BLOCK") return reply(move(msg.domain, "blocked", "allowed"));
+        if (msg.type === "REMOVE_ALLOW") { lists.allowed = lists.allowed.filter((x) => x !== msg.domain); return reply(listsReply()); }
+        if (msg.type === "REMOVE_BLOCK") { lists.blocked = lists.blocked.filter((x) => x !== msg.domain); return reply(listsReply()); }
+        if (msg.type === "RESET_LISTS") { lists = structuredClone(DEFAULTS); return reply(listsReply()); }
         if (msg.type === "CLEAR") { ai.length = 0; pii.length = 0; return reply(true); }
         return reply(true);
       },
@@ -75,7 +84,7 @@
 
   addEventListener("DOMContentLoaded", () => {
     const b = document.createElement("div");
-    b.textContent = "DEMO — synthetic sample data, not live logs";
+    b.textContent = "DEMO — synthetic sample data. Your real logs are in the VerifAI extension: click its shield icon, then Open dashboard.";
     b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:100;background:#f59e0b;color:#111;"
       + "font:600 12px system-ui;text-align:center;padding:5px";
     document.body.appendChild(b);

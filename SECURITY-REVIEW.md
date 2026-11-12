@@ -9,7 +9,7 @@ synthetic records in `test-data/Sample_User_Details.docx`.
 **Not done:** the extension was not loaded into a browser as part of this review.
 Everything below is from reading the code and from unit-testing the parts that
 run outside a browser. The changes to `monitor.js` in particular alter behaviour
-inside live pages and still need a manual pass on Gemini before release.
+inside live pages and still need a manual pass on an approved AI tool before release.
 
 ---
 
@@ -137,6 +137,40 @@ place — a following street type, institution or all-caps token (`Victoria BC`,
 leak. **It should not be treated as reliable name detection.** Doing that properly
 needs named-entity recognition, which does not fit a regex content script.
 
+### 1.10 Configurable approved and blocked lists — added
+
+The approved list was hardcoded, so an organisation using anything other than
+Gemini or Lovable could not adopt the tool. Both lists are now managed from the
+dashboard's Settings tab. Four things had to be right for that to be safe:
+
+- **Redaction follows approval.** The monitor's injection targets were a static
+  `content_scripts` list in `manifest.json`, fixed at install time. Making the
+  allow list editable on its own would have let a user approve a new tool and
+  leave it with **no PII redaction at all** — worse than blocking it. Injection is
+  now registered at runtime via `chrome.scripting.registerContentScripts`, from
+  the live list, and the static entry is removed.
+- **Approval wins over a blocked parent.** A block rule on `||openai.com` also
+  matches `chat.openai.com`, so approving a subdomain would silently fail. Each
+  approved domain now gets a `declarativeNetRequest` `allow` rule at a higher
+  priority, and navigation logging checks approval first, so the same visit is
+  not recorded as a block.
+- **Policy changes are admin-only.** List changes, reading logs and clearing them
+  are accepted only from the extension's own pages. A content script running
+  inside a web page cannot change policy, whatever that page does — the lesson of
+  1.1, applied to the new surface.
+- **Every change is audited.** `ALLOWLIST_ADD`, `ALLOWLIST_REMOVE`,
+  `BLOCKLIST_ADD`, `BLOCKLIST_REMOVE` and `SETTINGS_RESET` are logged like any
+  other activity.
+
+The block page now names the approved tools from the live settings rather than
+a fixed list, and builds its links with DOM nodes, since the entries are
+user-entered. `lovable.app` was dropped from the default approved list for the
+reason given in 1.8. Covered by `tests/lists.test.js`.
+
+**Who can edit the lists** is still anyone using the browser: the Settings tab is
+not access-controlled. On a managed fleet that belongs in enterprise policy
+(`chrome.storage.managed`), alongside the deployment point in 2.2.
+
 ---
 
 ## 2. Open findings
@@ -208,10 +242,14 @@ node tests/pii-rules.test.js            # assertions
 node tests/pii-rules.test.js --explain  # also prints which rule claimed what
 ```
 
-All 65 pass. Every extension file passes `node --check`, and `manifest.json`
-parses.
+All 65 pass. `tests/lists.test.js` runs `background.js` against an in-memory fake
+of the Chrome APIs it uses and covers the list logic in 1.10 — 11 cases, all
+passing, including the approved-subdomain case at both the network and logging
+layers, and a policy change attempted from inside a web page. Every extension
+file passes `node --check`, and `manifest.json` parses.
 
 **Still unverified:** everything that needs a browser — the new capture paths in
-`monitor.js`, the Overview tab, and whether redaction still lands before Gemini
+`monitor.js`, the Overview and Settings tabs, dynamic injection on a newly
+approved tool, and whether redaction still lands before the approved AI tool
 reads the field. Before release, work through the "CHECK THAT IT WORKS" section
 of `README-INSTALL.txt` and add a drag-and-drop and a Ctrl+Enter case to it.

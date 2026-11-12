@@ -2,11 +2,13 @@ VERIFAI SECURITY OPERATIONS CENTER - EASY INSTALL GUIDE
 Shadow AI and Redacted PII Monitoring Tool
 
 What it does
-- Allows ONLY Google Gemini and Lovable. All other AI tools (ChatGPT, Claude,
-  Copilot, Perplexity, DeepSeek, Grok, etc.) are blocked and the attempt is logged.
+- Lets you choose which AI tools are approved and which are blocked, from the
+  dashboard's Settings tab. Out of the box, Google Gemini, AI Studio and Lovable
+  are approved, and about 35 others (ChatGPT, Claude, Copilot, Perplexity,
+  DeepSeek, Grok, etc.) are blocked. Every blocked attempt is logged.
 - Hides personal information (email, phone, SIN, SSN, card numbers, IBAN,
   Ontario and Quebec health cards, passport, date of birth, Canadian and UK
-  postcodes, address, IP) BEFORE it is sent to Gemini or Lovable. Rules follow
+  postcodes, address, IP) BEFORE it is sent to any approved AI tool. Rules follow
   PIPEDA/Law 25 (Canada), GDPR (EU/UK), CCPA/HIPAA/GLBA (USA) and PCI-DSS.
 - Hides personal names, health conditions and medication, and labelled
   identifiers (medical record, bank account, routing number, UK sort code,
@@ -61,7 +63,7 @@ CHECK THAT IT WORKS (1 minute)
    -> the email changes to [REDACTED_EMAIL] and a small yellow notice appears.
 3. Click the puzzle icon in the toolbar > pin "VerifAI Security Operations Center" > click the
    shield > "Open dashboard". You will see four tabs:
-   "Overview", "AI Activities", "Redacted PII" and "Block AI".
+   "Overview", "AI Activities", "Redacted PII" and "Settings".
    "Overview" opens first: headline counts, activity over the last 14 days,
    and the top AI tools, PII types and actions. The two log tabs have search,
    action and date filters, sortable columns, click a row for the raw entry,
@@ -73,10 +75,16 @@ CHECK THAT IT WORKS (1 minute)
    Each should be redacted, with the yellow notice naming what was found.
 
 -------------------------------------
-BLOCK OR UNBLOCK MORE AI TOOLS
+CHOOSE WHICH AI TOOLS ARE APPROVED OR BLOCKED
 -------------------------------------
-1. Open the dashboard (shield icon > "Open dashboard") and click the
-   "Block AI" tab.
-2. Type the website (for example newchatbot.ai) and click "Block AI".
-3. To allow a site again, click "Remove" next to it.
-   Gemini and Lovable can never be blocked.
+1. Open the dashboard (shield icon > "Open dashboard") and click "Settings".
+2. "Approved AI agents": type a website (for example chatgpt.com) and click
+   "Approve". It is allowed, and everything typed or pasted into it goes
+   through PII redaction.
+3. "Blocked AI agents": type a website (for example newchatbot.ai) and click
+   "Block". Visits redirect to the VerifAI block page and are logged.
+4. Adding a site to one list takes it off the other. "Remove" takes a site off
+   a list without putting it on the other one - it is then simply not
+   monitored. Entries marked "default" come back with "Reset both lists".
+5. Reload any AI tab that was already open, so redaction starts there.
+Every change to either list is itself logged, in the AI Activities tab.
