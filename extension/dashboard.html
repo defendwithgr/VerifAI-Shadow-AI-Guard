@@ -28,7 +28,8 @@ tr.det pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px ui-mono
 .BLOCKED,.BLOCKED_EMBED{color:#f87171;font-weight:700}
 .ALLOWED_VISIT,.PROMPT_SUBMITTED{color:#4ade80;font-weight:700}
 .PASTE,.FILE_UPLOAD{color:#fbbf24;font-weight:700}
-.BLOCKLIST_ADD,.BLOCKLIST_REMOVE,.ALLOWLIST_ADD,.ALLOWLIST_REMOVE,.SETTINGS_RESET{color:#60a5fa;font-weight:700}
+.BLOCKLIST_ADD,.BLOCKLIST_REMOVE,.ALLOWLIST_ADD,.ALLOWLIST_REMOVE,.SETTINGS_RESET,.ADMIN_UNLOCK,.ADMIN_PASSCODE_SET,.ADMIN_PASSCODE_CHANGED,.LOGS_CLEARED{color:#60a5fa;font-weight:700}
+.ADMIN_UNLOCK_FAILED{color:#f87171;font-weight:700}
 .empty{padding:32px;color:#94a3b8}
 .empty.sm{padding:8px 0;font-size:12px}
 /* Overview: KPI row of stat tiles, then one card per breakdown. */
@@ -61,6 +62,23 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:999px;background:#f59e0b22;border:1px solid #f59e0b;color:#fbbf24;font:12px system-ui}
 .chip[hidden]{display:none}
 .bar .chip button{border:0;padding:0 6px;background:transparent;color:#fbbf24;font:16px/1 system-ui;cursor:pointer}
+/* Admin sign-in covers the whole page until a session exists. */
+.lock{position:fixed;inset:0;z-index:300;background:#0b1220;display:grid;place-items:center;padding:16px}
+.lock[hidden]{display:none}
+.lockbox{width:100%;max-width:380px;background:#111a2e;border:1px solid #1f2a44;border-radius:14px;padding:28px;display:flex;flex-direction:column;gap:10px}
+.lockbox h2{margin:6px 0 0;font-size:20px;color:#fbbf24}
+.lockbox p{margin:0 0 6px}
+.lockbox input{padding:10px 12px;border-radius:8px;border:1px solid #1f2a44;background:#0b1220;color:#e5e7eb;font:14px system-ui}
+.lockbox input:focus{outline:2px solid #f59e0b;outline-offset:1px}
+.lockbox button{margin-top:4px;padding:10px;border:0;border-radius:8px;background:#f59e0b;color:#111;font-weight:600;font-size:14px;cursor:pointer}
+.lockbox button:disabled{opacity:.5;cursor:wait}
+.hdr-r{display:flex;align-items:center;gap:14px}
+.ghost{padding:7px 14px;border-radius:6px;border:1px solid #1f2a44;background:transparent;color:#e5e7eb;cursor:pointer;font:13px system-ui}
+.ghost:hover{border-color:#f59e0b;color:#fbbf24}
+.pcform{display:grid;gap:8px;max-width:360px}
+.pcform input{padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#0b1220;color:#e5e7eb;font:14px system-ui}
+.pcform button{justify-self:start;padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
+.okmsg{color:#4ade80;font-size:13px;min-height:18px}
 #tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .pane.wide{max-width:none}
 .pane{padding:8px 32px 32px;max-width:720px}
@@ -81,7 +99,20 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 .linkbtn{background:none;border:0;color:#fbbf24;cursor:pointer;font:13px system-ui;padding:0;text-decoration:underline}
 </style></head>
 <body>
-<header><h1><img src="icons/icon48.png" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1><span id="sum"></span></header>
+<div class="lock" id="lock">
+  <form class="lockbox" id="lockform" autocomplete="off">
+    <img src="icons/icon48.png" width="40" height="40" alt="">
+    <h2 id="locktitle">Admin sign-in</h2>
+    <p class="hint" id="lockhint">This dashboard is for administrators.</p>
+    <input type="password" id="pc1" placeholder="Admin passcode" aria-label="Admin passcode" autocomplete="current-password">
+    <input type="password" id="pc2" placeholder="Type it again" aria-label="Confirm passcode" autocomplete="new-password" hidden>
+    <div class="err" id="lockerr" role="alert"></div>
+    <button type="submit" id="lockgo">Unlock</button>
+  </form>
+</div>
+
+<header><h1><img src="icons/icon48.png" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1>
+  <div class="hdr-r"><span id="sum"></span><button class="ghost" id="signout" title="Sign out of the admin dashboard">Lock</button></div></header>
 
 <div class="tabs">
   <button class="tab on" data-t="ov">Overview</button>
@@ -141,6 +172,18 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
     </section>
   </div>
   <p class="hint" style="margin-top:16px"><button class="linkbtn" id="resetlists">Reset both lists to the defaults</button></p>
+  <section class="card" style="margin-top:16px;max-width:720px">
+    <h3>Admin passcode</h3>
+    <p class="hint" style="margin:0 0 12px">Needed to open this dashboard. Changing it signs out every other admin session.
+    There is no recovery: if it is lost, the extension must be removed and reinstalled, which deletes its logs.</p>
+    <form class="pcform" id="pcform" autocomplete="off">
+      <input type="password" id="pccur" placeholder="Current passcode" aria-label="Current passcode" autocomplete="current-password">
+      <input type="password" id="pcnew" placeholder="New passcode (8+ characters)" aria-label="New passcode" autocomplete="new-password">
+      <input type="password" id="pcnew2" placeholder="New passcode again" aria-label="Confirm new passcode" autocomplete="new-password">
+      <button type="submit">Change passcode</button>
+      <div class="err" id="pcerr" role="alert"></div><div class="okmsg" id="pcok" role="status"></div>
+    </form>
+  </section>
 </div>
 
 <script src="exporters.js"></script>

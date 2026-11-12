@@ -10,6 +10,24 @@ const COLS = {
   pii: ["timestamp", "tool", "pii_type", "laws", "original_length", "redacted_text"],
 };
 const $ = (id) => document.getElementById(id);
+
+// The admin session token. The service worker refuses every admin message
+// without a valid one, so this page holds no secret of its own - it only
+// remembers the token for this tab, so a reload does not sign the admin out.
+let token = "";
+try { token = sessionStorage.getItem("verifai_token") || ""; } catch {}
+function keepToken(t) {
+  token = t || "";
+  try { token ? sessionStorage.setItem("verifai_token", token) : sessionStorage.removeItem("verifai_token"); } catch {}
+}
+// Every admin request goes through here. A LOCKED answer means the session has
+// expired or never existed, and puts the sign-in screen back.
+function admin(type, extra, cb) {
+  chrome.runtime.sendMessage({ type, token, ...extra }, (res) => {
+    if (res && res.error === "LOCKED") { keepToken(""); return showLock(); }
+    if (cb) cb(res);
+  });
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // What the analyst is actually looking at: search + action + date range, then sort.
@@ -260,7 +278,7 @@ function renderLists() {
 }
 
 function send(type, domain, errId, inputId) {
-  chrome.runtime.sendMessage({ type, domain }, (res) => {
+  admin(type, { domain }, (res) => {
     $("aerr").textContent = "";
     $("err").textContent = "";
     if (res && res.error) { $(errId).textContent = res.error; return; }
@@ -271,12 +289,13 @@ function send(type, domain, errId, inputId) {
 
 let sig = null;
 function load(force) {
-  chrome.runtime.sendMessage({ type: "GET_LOGS" }, (d) => {
+  admin("GET_LOGS", {}, (d) => {
+    if (!d || !d.ai) return;
     const s = `${d.ai.length}|${d.pii.length}|${(d.ai[0] || {}).id}|${(d.pii[0] || {}).id}`;
     data = d;
     if (force || s !== sig) { sig = s; render(); }
   });
-  if (tab === "set") chrome.runtime.sendMessage({ type: "GET_LISTS" }, (res) => { if (res) { lists = res; renderLists(); } });
+  if (tab === "set") admin("GET_LISTS", {}, (res) => { if (res && res.allowed) { lists = res; renderLists(); } });
 }
 
 function showTab(t) {
@@ -308,6 +327,68 @@ document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {
   chrome.runtime.sendMessage({ type: "NAMED_DOWNLOAD", url, filename }, () => chrome.downloads.download({ url, filename, conflictAction: "overwrite" }));
 });
 $("clear").onclick = () => confirm("Clear all logs? They are not saved to disk, so this cannot be undone.")
-  && chrome.runtime.sendMessage({ type: "CLEAR" }, load);
+  && admin("CLEAR", {}, () => load(true));
 
-load(); setInterval(load, 3000);
+// ---------------------------------------------------------------------------
+// Sign-in. First run sets the passcode; after that it is asked for.
+// ---------------------------------------------------------------------------
+let lockMode = "unlock";
+function showLock(status) {
+  const paint = (st) => {
+    lockMode = st && st.configured === false ? "setup" : "unlock";
+    const setup = lockMode === "setup";
+    $("locktitle").textContent = setup ? "Set the admin passcode" : "Admin sign-in";
+    $("lockhint").textContent = setup
+      ? "This passcode protects the dashboard and the AI settings. People using this browser will not be able to "
+        + "open either without it. Keep it safe: there is no recovery, short of removing the extension, which deletes its logs."
+      : "This dashboard is for administrators. Enter the admin passcode to continue.";
+    $("pc1").placeholder = setup ? "New passcode (8+ characters)" : "Admin passcode";
+    $("pc1").autocomplete = setup ? "new-password" : "current-password";
+    $("pc2").hidden = !setup;
+    $("lockgo").textContent = setup ? "Set passcode" : "Unlock";
+    $("lockerr").textContent = st && st.lockedUntil > Date.now()
+      ? `Too many wrong attempts. Try again in ${Math.ceil((st.lockedUntil - Date.now()) / 1000)} seconds.` : "";
+    $("lock").hidden = false;
+    $("pc1").focus();
+  };
+  if (status) paint(status);
+  else chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, paint);
+}
+
+$("lockform").onsubmit = (e) => {
+  e.preventDefault();
+  const p1 = $("pc1").value, p2 = $("pc2").value;
+  if (lockMode === "setup" && p1 !== p2) { $("lockerr").textContent = "The two passcodes do not match."; return; }
+  $("lockgo").disabled = true;
+  $("lockerr").textContent = "";
+  const type = lockMode === "setup" ? "SET_PASSCODE" : "UNLOCK";
+  chrome.runtime.sendMessage({ type, passcode: p1 }, (res) => {
+    $("lockgo").disabled = false;
+    $("pc1").value = ""; $("pc2").value = "";
+    if (!res || !res.token) { $("lockerr").textContent = (res && res.error) || "Something went wrong."; $("pc1").focus(); return; }
+    keepToken(res.token);
+    $("lock").hidden = true;
+    load(true);
+  });
+};
+
+// Reload after signing out, so nothing from the session stays in the page.
+$("signout").onclick = () => chrome.runtime.sendMessage({ type: "LOCK", token }, () => { keepToken(""); location.reload(); });
+
+$("pcform").onsubmit = (e) => {
+  e.preventDefault();
+  $("pcerr").textContent = ""; $("pcok").textContent = "";
+  if ($("pcnew").value !== $("pcnew2").value) { $("pcerr").textContent = "The two new passcodes do not match."; return; }
+  admin("CHANGE_PASSCODE", { current: $("pccur").value, next: $("pcnew").value }, (res) => {
+    ["pccur", "pcnew", "pcnew2"].forEach((id) => $(id).value = "");
+    if (!res || !res.token) { $("pcerr").textContent = (res && res.error) || "Something went wrong."; return; }
+    keepToken(res.token);
+    $("pcok").textContent = "Passcode changed. Other admin sessions have been signed out.";
+  });
+};
+
+chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, (st) => {
+  if (st && st.unlocked) { $("lock").hidden = true; load(true); } else showLock(st);
+});
+// Refresh while signed in; nothing is requested while the sign-in screen is up.
+setInterval(() => { if ($("lock").hidden) load(); }, 3000);

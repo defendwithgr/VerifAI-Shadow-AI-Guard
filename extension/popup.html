@@ -1,10 +1,19 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><style>body{width:260px;font-family:system-ui;background:#0b1220;color:#e5e7eb;padding:14px;margin:0}
-h3{color:#fbbf24;margin:0 0 8px}button{width:100%;margin-top:8px;padding:9px;border:0;border-radius:8px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
-.s{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #1f2a44}</style></head>
-<body><h3><img src="icons/icon48.png" width="24" style="vertical-align:middle"> VerifAI SOC</h3>
-<div class="s"><span>AI activities</span><b id="a">0</b></div>
-<div class="s"><span>Blocked</span><b id="b">0</b></div>
-<div class="s"><span>PII redacted</span><b id="p">0</b></div>
-<button id="open">Open dashboard</button>
-<script src="popup.js"></script></body></html>
+<html><head><meta charset="utf-8"><style>
+body{width:280px;font-family:system-ui;background:#0b1220;color:#e5e7eb;padding:16px;margin:0}
+h3{color:#fbbf24;margin:0 0 10px;display:flex;align-items:center;gap:8px;font-size:15px}
+p{margin:0 0 10px;font-size:13px;line-height:1.45;color:#cbd5e1}
+ul{margin:0 0 12px;padding-left:18px;font-size:12px;color:#94a3b8;line-height:1.5}
+button{width:100%;margin-top:4px;padding:9px;border:1px solid #1f2a44;border-radius:8px;background:transparent;color:#e5e7eb;font-weight:600;cursor:pointer}
+button:hover{border-color:#f59e0b;color:#fbbf24}
+</style></head>
+<body>
+<h3><img src="icons/icon48.png" width="24" height="24" alt=""> VerifAI is active</h3>
+<p>Your organization monitors the use of AI tools in this browser.</p>
+<ul>
+  <li>Unapproved AI tools are blocked, and attempts are logged.</li>
+  <li>On approved AI tools, personal information is removed from what you type or paste before it is sent, and a redacted copy is logged.</li>
+</ul>
+<button id="open">Admin dashboard</button>
+<script src="popup.js"></script>
+</body></html>

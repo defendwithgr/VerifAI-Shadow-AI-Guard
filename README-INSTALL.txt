@@ -25,6 +25,24 @@ Works with: Google Chrome, Microsoft Edge, Brave, Chromium (Windows, Mac, Linux)
 Not supported: Firefox, Safari.
 
 -------------------------------------
+FIRST RUN - FOR THE ADMINISTRATOR
+-------------------------------------
+The dashboard and the AI settings are for administrators only. When the
+extension is installed, the dashboard opens by itself and asks you to set an
+ADMIN PASSCODE (8 characters or more). Set it straight away, before handing
+the browser to anyone else.
+- Keep it safe. There is no recovery: if it is lost, the extension has to be
+  removed and installed again, which deletes its logs.
+- After 5 wrong attempts, sign-in pauses for 30 seconds, then longer each
+  time. Every failed attempt is logged.
+- The admin is signed out after 30 idle minutes, or with the "Lock" button.
+- Everyone else who clicks the shield icon sees a notice that AI use is
+  monitored, and an "Admin dashboard" button that asks for the passcode.
+Note: on a personal or unmanaged computer, anyone who can turn on Chrome's
+Developer mode can remove the extension. To stop that in an organization,
+install it through Chrome enterprise policy.
+
+-------------------------------------
 WINDOWS
 -------------------------------------
 1. Right-click the downloaded ZIP file > "Extract All" > "Extract".
@@ -62,7 +80,7 @@ CHECK THAT IT WORKS (1 minute)
 2. Go to gemini.google.com, type:  my email is test@example.com  and press Enter
    -> the email changes to [REDACTED_EMAIL] and a small yellow notice appears.
 3. Click the puzzle icon in the toolbar > pin "VerifAI Security Operations Center" > click the
-   shield > "Open dashboard". You will see four tabs:
+   shield > "Admin dashboard", and enter the admin passcode. You will see four tabs:
    "Overview", "AI Activities", "Redacted PII" and "Settings".
    "Overview" opens first: headline counts, activity over the last 14 days,
    and the top AI tools, PII types and actions. Click any number, day or bar
@@ -79,7 +97,8 @@ CHECK THAT IT WORKS (1 minute)
 -------------------------------------
 CHOOSE WHICH AI TOOLS ARE APPROVED OR BLOCKED
 -------------------------------------
-1. Open the dashboard (shield icon > "Open dashboard") and click "Settings".
+1. Open the dashboard (shield icon > "Admin dashboard", then the passcode) and
+   click "Settings". The admin passcode can also be changed there.
 2. "Approved AI agents": type a website (for example chatgpt.com) and click
    "Approve". It is allowed, and everything typed or pasted into it goes
    through PII redaction.

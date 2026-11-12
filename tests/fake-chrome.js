@@ -1,0 +1,80 @@
+// An in-memory stand-in for exactly the Chrome APIs extension/background.js
+// uses, so the service worker can be driven from Node like the browser would.
+// Shared by the background tests.
+const fs = require("fs");
+const path = require("path");
+const ext = path.join(__dirname, "..", "extension");
+
+const DASHBOARD = { url: "chrome-extension://test/dashboard.html" };
+const WEB_PAGE = { url: "https://gemini.google.com/app", tab: { url: "https://gemini.google.com/app" } };
+
+function area() {
+  const store = {};
+  return {
+    store,
+    async get(keys) { const ks = Array.isArray(keys) ? keys : [keys]; return Object.fromEntries(ks.filter((k) => k in store).map((k) => [k, structuredClone(store[k])])); },
+    async set(o) { Object.assign(store, structuredClone(o)); },
+    async remove(keys) { [].concat(keys).forEach((k) => delete store[k]); },
+  };
+}
+
+function boot() {
+  const local = area(), session = area();
+  let rules = [], scripts = [], optionsOpened = 0;
+  const on = { msg: [], nav: [], installed: [] };
+  const listener = (arr) => ({ addListener: (f) => arr.push(f) });
+  const chrome = {
+    storage: { local, session },
+    declarativeNetRequest: {
+      async getDynamicRules() { return rules; },
+      async updateDynamicRules({ removeRuleIds, addRules }) { rules = rules.filter((r) => !removeRuleIds.includes(r.id)).concat(addRules); },
+    },
+    scripting: {
+      async getRegisteredContentScripts({ ids }) { return scripts.filter((s) => ids.includes(s.id)); },
+      async unregisterContentScripts({ ids }) { scripts = scripts.filter((s) => !ids.includes(s.id)); },
+      async registerContentScripts(list) { scripts.push(...list); },
+    },
+    webNavigation: { onBeforeNavigate: listener(on.nav) },
+    runtime: {
+      id: "test", getURL: (p) => "chrome-extension://test/" + p, openOptionsPage: () => { optionsOpened++; },
+      onMessage: listener(on.msg), onInstalled: listener(on.installed), onStartup: listener([]),
+    },
+    downloads: { onDeterminingFilename: listener([]) },
+  };
+  globalThis.self = globalThis;
+  const importScripts = (...files) => files.forEach((f) => new Function(fs.readFileSync(path.join(ext, f), "utf8"))());
+  new Function("chrome", "importScripts", fs.readFileSync(path.join(ext, "background.js"), "utf8"))(chrome, importScripts);
+
+  const b = {
+    token: "",
+    // Sends as the dashboard by default, carrying the current session token.
+    send(msg, sender = DASHBOARD) {
+      return new Promise((resolve) => {
+        let async = false;
+        for (const l of on.msg) if (l({ token: b.token, ...msg }, sender, resolve) === true) async = true;
+        if (!async) setTimeout(() => resolve(undefined), 20);   // listener declined to answer
+      });
+    },
+    async signIn(passcode = "correct horse battery") {
+      const r = await b.send({ type: "SET_PASSCODE", passcode });
+      b.token = r.token;
+      return r;
+    },
+    async navigate(url, frameId = 0) { for (const l of on.nav) await l({ url, frameId }); await new Promise((r) => setTimeout(r, 20)); },
+    async lastAction() { await new Promise((r) => setTimeout(r, 20)); return ((await local.get("ai")).ai || [])[0]; },
+    install(reason = "install") { on.installed.forEach((l) => l({ reason })); },
+    local, session,
+    rules: () => rules, scripts: () => scripts, optionsOpened: () => optionsOpened,
+  };
+  return b;
+}
+
+let pass = 0, fail = 0;
+async function test(name, fn) {
+  try { await fn(); pass++; console.log("pass  " + name); }
+  catch (e) { fail++; console.log("FAIL  " + name + "\n      " + e.message); }
+}
+const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
+function done() { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); }
+
+module.exports = { boot, test, ok, done, DASHBOARD, WEB_PAGE };

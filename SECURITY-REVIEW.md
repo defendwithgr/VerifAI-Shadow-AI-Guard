@@ -167,9 +167,7 @@ a fixed list, and builds its links with DOM nodes, since the entries are
 user-entered. `lovable.app` was dropped from the default approved list for the
 reason given in 1.8. Covered by `tests/lists.test.js`.
 
-**Who can edit the lists** is still anyone using the browser: the Settings tab is
-not access-controlled. On a managed fleet that belongs in enterprise policy
-(`chrome.storage.managed`), alongside the deployment point in 2.2.
+Who can edit the lists is now restricted to the admin; see 1.12.
 
 ### 1.11 Redaction damaged the text around it — Low
 
@@ -189,6 +187,44 @@ The dashboard's day boundaries also moved from UTC to the viewer's local
 calendar, with table timestamps displayed locally to match; stored and exported
 values remain ISO UTC. Under UTC days, an evening event appeared on the next
 day's column, and the chart's last column was tomorrow.
+
+### 1.12 Dashboard and settings restricted to administrators — added
+
+Anyone using the browser could open the dashboard, read every logged prompt and
+change the approved and blocked lists. Both are now admin-only.
+
+- **Enforced in the service worker.** Every admin message (`GET_LOGS`, `CLEAR`,
+  `GET_LISTS`, every list change, `CHANGE_PASSCODE`) must carry a session token,
+  issued only after a correct passcode. Locking the screen alone would be
+  bypassed by sending those messages from the page's developer console.
+- **The passcode is never stored**: only a PBKDF2-SHA256 hash, 600,000
+  iterations, random 16-byte salt, compared in constant time.
+- **Sessions** are 256-bit random tokens kept in `chrome.storage.session`, which
+  content scripts cannot read and the browser clears on exit. 30-minute sliding
+  idle timeout. Changing the passcode ends every other session.
+- **Guessing is throttled and visible**: after five wrong attempts sign-in pauses
+  for 30 s, doubling each time to an hour, and the right passcode is refused
+  while paused. Every failure is logged as `ADMIN_UNLOCK_FAILED`.
+- **First run**: the dashboard opens itself on a fresh install (not on updates),
+  so the administrator sets the passcode before anyone else can.
+- **Least privilege for public pages**: the block page uses `GET_APPROVED`, which
+  needs no sign-in and returns the approved list only. The popup shows a notice
+  of monitoring and no log data; telling employees they are monitored is good
+  practice and, under PIPEDA and GDPR, frequently a legal requirement.
+- Capture keeps logging while the dashboard is locked.
+
+**The limit.** On an unmanaged machine, anyone who can switch on Developer mode
+can remove and reinstall the extension (wiping the logs and setting a new
+passcode), or open the service worker's developer tools and edit its storage.
+This gate stops casual and curious access, not a determined local user with
+browser admin rights. Closing that needs Chrome enterprise policy: force-install
+(`ExtensionInstallForcelist`), developer mode off
+(`ExtensionDeveloperModeSettings`), and extension devtools off
+(`DeveloperToolsAvailability`). See 2.2.
+
+Covered by `tests/admin.test.js` (15 cases), and the sign-in flow was driven end
+to end in headless Chrome: setup, mismatched and short passcodes, expiry, wrong
+passcode, recovery, and no log reads while locked (10 checks).
 
 ---
 

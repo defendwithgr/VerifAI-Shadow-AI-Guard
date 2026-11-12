@@ -28,7 +28,8 @@ tr.det pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px ui-mono
 .BLOCKED,.BLOCKED_EMBED{color:#f87171;font-weight:700}
 .ALLOWED_VISIT,.PROMPT_SUBMITTED{color:#4ade80;font-weight:700}
 .PASTE,.FILE_UPLOAD{color:#fbbf24;font-weight:700}
-.BLOCKLIST_ADD,.BLOCKLIST_REMOVE,.ALLOWLIST_ADD,.ALLOWLIST_REMOVE,.SETTINGS_RESET{color:#60a5fa;font-weight:700}
+.BLOCKLIST_ADD,.BLOCKLIST_REMOVE,.ALLOWLIST_ADD,.ALLOWLIST_REMOVE,.SETTINGS_RESET,.ADMIN_UNLOCK,.ADMIN_PASSCODE_SET,.ADMIN_PASSCODE_CHANGED,.LOGS_CLEARED{color:#60a5fa;font-weight:700}
+.ADMIN_UNLOCK_FAILED{color:#f87171;font-weight:700}
 .empty{padding:32px;color:#94a3b8}
 .empty.sm{padding:8px 0;font-size:12px}
 /* Overview: KPI row of stat tiles, then one card per breakdown. */
@@ -61,6 +62,23 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:999px;background:#f59e0b22;border:1px solid #f59e0b;color:#fbbf24;font:12px system-ui}
 .chip[hidden]{display:none}
 .bar .chip button{border:0;padding:0 6px;background:transparent;color:#fbbf24;font:16px/1 system-ui;cursor:pointer}
+/* Admin sign-in covers the whole page until a session exists. */
+.lock{position:fixed;inset:0;z-index:300;background:#0b1220;display:grid;place-items:center;padding:16px}
+.lock[hidden]{display:none}
+.lockbox{width:100%;max-width:380px;background:#111a2e;border:1px solid #1f2a44;border-radius:14px;padding:28px;display:flex;flex-direction:column;gap:10px}
+.lockbox h2{margin:6px 0 0;font-size:20px;color:#fbbf24}
+.lockbox p{margin:0 0 6px}
+.lockbox input{padding:10px 12px;border-radius:8px;border:1px solid #1f2a44;background:#0b1220;color:#e5e7eb;font:14px system-ui}
+.lockbox input:focus{outline:2px solid #f59e0b;outline-offset:1px}
+.lockbox button{margin-top:4px;padding:10px;border:0;border-radius:8px;background:#f59e0b;color:#111;font-weight:600;font-size:14px;cursor:pointer}
+.lockbox button:disabled{opacity:.5;cursor:wait}
+.hdr-r{display:flex;align-items:center;gap:14px}
+.ghost{padding:7px 14px;border-radius:6px;border:1px solid #1f2a44;background:transparent;color:#e5e7eb;cursor:pointer;font:13px system-ui}
+.ghost:hover{border-color:#f59e0b;color:#fbbf24}
+.pcform{display:grid;gap:8px;max-width:360px}
+.pcform input{padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#0b1220;color:#e5e7eb;font:14px system-ui}
+.pcform button{justify-self:start;padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
+.okmsg{color:#4ade80;font-size:13px;min-height:18px}
 #tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .pane.wide{max-width:none}
 .pane{padding:8px 32px 32px;max-width:720px}
@@ -81,7 +99,20 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 .linkbtn{background:none;border:0;color:#fbbf24;cursor:pointer;font:13px system-ui;padding:0;text-decoration:underline}
 </style></head>
 <body>
-<header><h1><img src="data:image/png;base64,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" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1><span id="sum"></span></header>
+<div class="lock" id="lock">
+  <form class="lockbox" id="lockform" autocomplete="off">
+    <img src="data:image/png;base64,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" width="40" height="40" alt="">
+    <h2 id="locktitle">Admin sign-in</h2>
+    <p class="hint" id="lockhint">This dashboard is for administrators.</p>
+    <input type="password" id="pc1" placeholder="Admin passcode" aria-label="Admin passcode" autocomplete="current-password">
+    <input type="password" id="pc2" placeholder="Type it again" aria-label="Confirm passcode" autocomplete="new-password" hidden>
+    <div class="err" id="lockerr" role="alert"></div>
+    <button type="submit" id="lockgo">Unlock</button>
+  </form>
+</div>
+
+<header><h1><img src="data:image/png;base64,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" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1>
+  <div class="hdr-r"><span id="sum"></span><button class="ghost" id="signout" title="Sign out of the admin dashboard">Lock</button></div></header>
 
 <div class="tabs">
   <button class="tab on" data-t="ov">Overview</button>
@@ -141,6 +172,18 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
     </section>
   </div>
   <p class="hint" style="margin-top:16px"><button class="linkbtn" id="resetlists">Reset both lists to the defaults</button></p>
+  <section class="card" style="margin-top:16px;max-width:720px">
+    <h3>Admin passcode</h3>
+    <p class="hint" style="margin:0 0 12px">Needed to open this dashboard. Changing it signs out every other admin session.
+    There is no recovery: if it is lost, the extension must be removed and reinstalled, which deletes its logs.</p>
+    <form class="pcform" id="pcform" autocomplete="off">
+      <input type="password" id="pccur" placeholder="Current passcode" aria-label="Current passcode" autocomplete="current-password">
+      <input type="password" id="pcnew" placeholder="New passcode (8+ characters)" aria-label="New passcode" autocomplete="new-password">
+      <input type="password" id="pcnew2" placeholder="New passcode again" aria-label="Confirm new passcode" autocomplete="new-password">
+      <button type="submit">Change passcode</button>
+      <div class="err" id="pcerr" role="alert"></div><div class="okmsg" id="pcok" role="status"></div>
+    </form>
+  </section>
 </div>
 
 <script>
@@ -456,6 +499,12 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
       sendMessage(msg, reply) {
         if (!reply) return;
         if (msg.type === "GET_LOGS") return reply({ ai, pii, totals: { ai: ai.length, pii: pii.length }, max: 50000 });
+        // The demo has no admin to protect: report a signed-in session so the
+        // sample dashboard opens straight away.
+        if (msg.type === "ADMIN_STATUS") return reply({ configured: true, unlocked: true, lockedUntil: 0 });
+        if (msg.type === "UNLOCK" || msg.type === "SET_PASSCODE" || msg.type === "CHANGE_PASSCODE") return reply({ token: "demo" });
+        if (msg.type === "LOCK") return reply(true);
+        if (msg.type === "GET_APPROVED") return reply({ allowed: lists.allowed });
         if (msg.type === "GET_LISTS") return reply(listsReply());
         if (msg.type === "ADD_ALLOW") return reply(move(msg.domain, "allowed", "blocked"));
         if (msg.type === "ADD_BLOCK") return reply(move(msg.domain, "blocked", "allowed"));
@@ -501,6 +550,24 @@ const COLS = {
   pii: ["timestamp", "tool", "pii_type", "laws", "original_length", "redacted_text"],
 };
 const $ = (id) => document.getElementById(id);
+
+// The admin session token. The service worker refuses every admin message
+// without a valid one, so this page holds no secret of its own - it only
+// remembers the token for this tab, so a reload does not sign the admin out.
+let token = "";
+try { token = sessionStorage.getItem("verifai_token") || ""; } catch {}
+function keepToken(t) {
+  token = t || "";
+  try { token ? sessionStorage.setItem("verifai_token", token) : sessionStorage.removeItem("verifai_token"); } catch {}
+}
+// Every admin request goes through here. A LOCKED answer means the session has
+// expired or never existed, and puts the sign-in screen back.
+function admin(type, extra, cb) {
+  chrome.runtime.sendMessage({ type, token, ...extra }, (res) => {
+    if (res && res.error === "LOCKED") { keepToken(""); return showLock(); }
+    if (cb) cb(res);
+  });
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // What the analyst is actually looking at: search + action + date range, then sort.
@@ -751,7 +818,7 @@ function renderLists() {
 }
 
 function send(type, domain, errId, inputId) {
-  chrome.runtime.sendMessage({ type, domain }, (res) => {
+  admin(type, { domain }, (res) => {
     $("aerr").textContent = "";
     $("err").textContent = "";
     if (res && res.error) { $(errId).textContent = res.error; return; }
@@ -762,12 +829,13 @@ function send(type, domain, errId, inputId) {
 
 let sig = null;
 function load(force) {
-  chrome.runtime.sendMessage({ type: "GET_LOGS" }, (d) => {
+  admin("GET_LOGS", {}, (d) => {
+    if (!d || !d.ai) return;
     const s = `${d.ai.length}|${d.pii.length}|${(d.ai[0] || {}).id}|${(d.pii[0] || {}).id}`;
     data = d;
     if (force || s !== sig) { sig = s; render(); }
   });
-  if (tab === "set") chrome.runtime.sendMessage({ type: "GET_LISTS" }, (res) => { if (res) { lists = res; renderLists(); } });
+  if (tab === "set") admin("GET_LISTS", {}, (res) => { if (res && res.allowed) { lists = res; renderLists(); } });
 }
 
 function showTab(t) {
@@ -799,9 +867,71 @@ document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {
   chrome.runtime.sendMessage({ type: "NAMED_DOWNLOAD", url, filename }, () => chrome.downloads.download({ url, filename, conflictAction: "overwrite" }));
 });
 $("clear").onclick = () => confirm("Clear all logs? They are not saved to disk, so this cannot be undone.")
-  && chrome.runtime.sendMessage({ type: "CLEAR" }, load);
+  && admin("CLEAR", {}, () => load(true));
 
-load(); setInterval(load, 3000);
+// ---------------------------------------------------------------------------
+// Sign-in. First run sets the passcode; after that it is asked for.
+// ---------------------------------------------------------------------------
+let lockMode = "unlock";
+function showLock(status) {
+  const paint = (st) => {
+    lockMode = st && st.configured === false ? "setup" : "unlock";
+    const setup = lockMode === "setup";
+    $("locktitle").textContent = setup ? "Set the admin passcode" : "Admin sign-in";
+    $("lockhint").textContent = setup
+      ? "This passcode protects the dashboard and the AI settings. People using this browser will not be able to "
+        + "open either without it. Keep it safe: there is no recovery, short of removing the extension, which deletes its logs."
+      : "This dashboard is for administrators. Enter the admin passcode to continue.";
+    $("pc1").placeholder = setup ? "New passcode (8+ characters)" : "Admin passcode";
+    $("pc1").autocomplete = setup ? "new-password" : "current-password";
+    $("pc2").hidden = !setup;
+    $("lockgo").textContent = setup ? "Set passcode" : "Unlock";
+    $("lockerr").textContent = st && st.lockedUntil > Date.now()
+      ? `Too many wrong attempts. Try again in ${Math.ceil((st.lockedUntil - Date.now()) / 1000)} seconds.` : "";
+    $("lock").hidden = false;
+    $("pc1").focus();
+  };
+  if (status) paint(status);
+  else chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, paint);
+}
+
+$("lockform").onsubmit = (e) => {
+  e.preventDefault();
+  const p1 = $("pc1").value, p2 = $("pc2").value;
+  if (lockMode === "setup" && p1 !== p2) { $("lockerr").textContent = "The two passcodes do not match."; return; }
+  $("lockgo").disabled = true;
+  $("lockerr").textContent = "";
+  const type = lockMode === "setup" ? "SET_PASSCODE" : "UNLOCK";
+  chrome.runtime.sendMessage({ type, passcode: p1 }, (res) => {
+    $("lockgo").disabled = false;
+    $("pc1").value = ""; $("pc2").value = "";
+    if (!res || !res.token) { $("lockerr").textContent = (res && res.error) || "Something went wrong."; $("pc1").focus(); return; }
+    keepToken(res.token);
+    $("lock").hidden = true;
+    load(true);
+  });
+};
+
+// Reload after signing out, so nothing from the session stays in the page.
+$("signout").onclick = () => chrome.runtime.sendMessage({ type: "LOCK", token }, () => { keepToken(""); location.reload(); });
+
+$("pcform").onsubmit = (e) => {
+  e.preventDefault();
+  $("pcerr").textContent = ""; $("pcok").textContent = "";
+  if ($("pcnew").value !== $("pcnew2").value) { $("pcerr").textContent = "The two new passcodes do not match."; return; }
+  admin("CHANGE_PASSCODE", { current: $("pccur").value, next: $("pcnew").value }, (res) => {
+    ["pccur", "pcnew", "pcnew2"].forEach((id) => $(id).value = "");
+    if (!res || !res.token) { $("pcerr").textContent = (res && res.error) || "Something went wrong."; return; }
+    keepToken(res.token);
+    $("pcok").textContent = "Passcode changed. Other admin sessions have been signed out.";
+  });
+};
+
+chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, (st) => {
+  if (st && st.unlocked) { $("lock").hidden = true; load(true); } else showLock(st);
+});
+// Refresh while signed in; nothing is requested while the sign-in screen is up.
+setInterval(() => { if ($("lock").hidden) load(); }, 3000);
 
 </script>
 </body></html>

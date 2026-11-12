@@ -1,6 +1,7 @@
 // Names the approved tools from the live settings, so the block page never
 // contradicts what an administrator has actually configured.
-chrome.runtime.sendMessage({ type: "GET_LISTS" }, (res) => {
+// GET_APPROVED needs no sign-in, and answers with the approved list only.
+chrome.runtime.sendMessage({ type: "GET_APPROVED" }, (res) => {
   const list = ((res && res.allowed) || []).slice().sort();
   const el = document.getElementById("approved");
   if (!list.length) { el.textContent = "No AI tools are currently approved."; return; }

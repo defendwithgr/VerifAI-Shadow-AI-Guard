@@ -17,6 +17,9 @@ personal information out of prompts before they reach an approved AI vendor.
   category), and label-anchored identifiers — medical record, bank account,
   routing number, UK sort code, Alberta and BC health numbers. Each rule carries
   the regulation it maps to (PIPEDA, Law 25, GDPR, CCPA, HIPAA, GLBA, PCI-DSS).
+- **Admin-only access.** The dashboard and settings require an admin passcode, set
+  on first run and enforced in the service worker, not just the page. Employees
+  see a notice of monitoring and nothing else.
 - **Audit dashboard.** Activity and redaction logs with search, action and date
   filters, sortable columns, an overview of counts and trends in which every tile,
   day and bar opens exactly the rows it counts, and CSV / JSON / PDF
@@ -63,6 +66,7 @@ No dependencies, no install step:
 node tests/pii-rules.test.js            # redaction rules
 node tests/pii-rules.test.js --explain  # also print which rule claimed what
 node tests/lists.test.js                # approved/blocked lists, against a fake Chrome
+node tests/admin.test.js                # admin passcode, sessions, lockout
 ```
 
 65 cases: one per rule, records drawn from realistic synthetic data, false-positive
