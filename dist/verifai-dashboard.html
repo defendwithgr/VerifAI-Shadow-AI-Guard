@@ -1,0 +1,690 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>VerifAI Security Operations Center — Dashboard</title>
+<style>
+body{margin:0;font-family:system-ui;background:#0b1220;color:#e5e7eb}
+header{padding:20px 32px;border-bottom:1px solid #1f2a44;display:flex;justify-content:space-between;align-items:center;gap:16px}
+h1{margin:0;font-size:20px;color:#fbbf24}
+.tabs{display:flex;gap:8px;padding:16px 32px 0}
+.tab{padding:10px 18px;border-radius:8px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;cursor:pointer;font-weight:600}
+.tab.on{background:#f59e0b;color:#111;border-color:#f59e0b}
+.bar{padding:16px 32px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar button{padding:8px 14px;border-radius:6px;border:1px solid #f59e0b;background:transparent;color:#fbbf24;cursor:pointer}
+.bar button:hover{background:#f59e0b22}
+.bar input,.bar select{padding:7px 10px;border-radius:6px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;font:13px system-ui}
+.bar input[type=search]{min-width:240px}
+.bar label{color:#94a3b8;font-size:12px;display:flex;gap:6px;align-items:center}
+.bar .sp{flex:1}
+.ret{padding:0 32px 8px;color:#94a3b8;font-size:12px}
+.ret b{color:#fbbf24;font-weight:600}
+table{width:calc(100% - 64px);margin:0 32px 32px;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #1f2a44;vertical-align:top;max-width:420px;word-break:break-word}
+thead th{position:sticky;top:0;background:#0b1220;z-index:1;color:#94a3b8;font-weight:600;text-transform:uppercase;font-size:11px;cursor:pointer;user-select:none;white-space:nowrap}
+thead th:hover{color:#fbbf24}
+tbody tr.row{cursor:pointer}
+tbody tr.row:hover{background:#111a2e}
+td.clip{max-height:3.4em;overflow:hidden}
+tr.det td{background:#0d1526;color:#cbd5e1}
+tr.det pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,monospace}
+.BLOCKED,.BLOCKED_EMBED{color:#f87171;font-weight:700}
+.ALLOWED_VISIT,.PROMPT_SUBMITTED{color:#4ade80;font-weight:700}
+.PASTE,.FILE_UPLOAD{color:#fbbf24;font-weight:700}
+.BLOCKLIST_ADD,.BLOCKLIST_REMOVE{color:#60a5fa;font-weight:700}
+.empty{padding:32px;color:#94a3b8}
+.empty.sm{padding:8px 0;font-size:12px}
+/* Overview: KPI row of stat tiles, then one card per breakdown. */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 20px}
+.kpi{background:#111a2e;border:1px solid #1f2a44;border-radius:10px;padding:14px 16px}
+.kpi .k{color:#94a3b8;font-size:12px;margin-bottom:6px}
+.kpi .v{font-size:30px;font-weight:600;color:#e5e7eb;line-height:1.1}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{background:#111a2e;border:1px solid #1f2a44;border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 12px;font-size:13px;color:#e5e7eb;font-weight:600}
+.card h3 .sub{color:#94a3b8;font-weight:400;margin-left:6px}
+/* Ranked bars: one hue, largest first, figure beside each bar, no legend. */
+ul.bars{list-style:none;margin:0;padding:0}
+ul.bars li{display:grid;grid-template-columns:118px 1fr 46px;align-items:center;gap:10px;margin-bottom:4px;outline-offset:2px}
+ul.bars li:focus-visible{outline:2px solid #fbbf24}
+.bl{color:#94a3b8;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw{display:block;height:14px}
+.bw i{display:block;height:100%;background:#f59e0b;border-radius:0 4px 4px 0;min-width:2px}
+.bv{color:#e5e7eb;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.cols{display:flex;align-items:flex-end;gap:2px;height:124px}
+.cols .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;outline-offset:2px}
+.cols .col:focus-visible{outline:2px solid #fbbf24}
+.cols .col i{display:block;width:100%;background:#f59e0b;border-radius:4px 4px 0 0;min-height:2px}
+.cols .col span{color:#94a3b8;font-size:10px;margin-top:4px}
+#tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.pane.wide{max-width:none}
+.pane{padding:8px 32px 32px;max-width:720px}
+.hint{color:#94a3b8;font-size:13px;line-height:1.5}
+.add{display:flex;gap:8px;margin:16px 0 8px}
+.add input{flex:1;padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#111a2e;color:#e5e7eb;font:14px system-ui}
+.add button{padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
+.err{color:#f87171;font-size:13px;min-height:18px}
+#bllist{list-style:none;padding:0;margin:16px 0 0}
+#bllist li{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border:1px solid #1f2a44;border-radius:6px;margin-bottom:6px;background:#111a2e;font:13px ui-monospace,monospace}
+#bllist button{padding:5px 12px;border-radius:6px;border:1px solid #f87171;background:transparent;color:#f87171;cursor:pointer;font:12px system-ui}
+#bllist button:hover{background:#f8717122}
+</style></head>
+<body>
+<header><h1><img src="data:image/png;base64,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" width="32" style="vertical-align:middle"> VerifAI Security Operations Center<div style="font-size:13px;color:#94a3b8;font-weight:400">Shadow AI and Redacted PII Monitoring Tool</div></h1><span id="sum"></span></header>
+
+<div class="tabs">
+  <button class="tab on" data-t="ov">Overview</button>
+  <button class="tab" data-t="ai">AI Activities</button>
+  <button class="tab" data-t="pii">Redacted PII</button>
+  <button class="tab" data-t="bl">Block AI</button>
+</div>
+
+<div class="bar" id="tools">
+  <input id="q" type="search" placeholder="Search all columns…" data-hide-ov>
+  <select id="act" data-hide-ov><option value="">All actions</option></select>
+  <label>from <input id="from" type="date"></label>
+  <label>to <input id="to" type="date"></label>
+  <button id="reset">Reset</button>
+  <span class="sp"></span>
+  <button data-f="csv" data-hide-ov>Download CSV</button>
+  <button data-f="json" data-hide-ov>Download JSON</button>
+  <button data-f="pdf" data-hide-ov>Download PDF</button>
+  <button id="clear" data-hide-ov>Clear</button>
+</div>
+<div class="ret" id="ret"></div>
+
+<div id="out"></div>
+
+<div class="pane wide" id="ovpane" hidden>
+  <div class="kpis" id="kpis"></div>
+  <div class="cards">
+    <section class="card"><h3>Activity by day<span class="sub">last 14 days</span></h3><div id="chDay"></div></section>
+    <section class="card"><h3>Top AI tools</h3><div id="chTool"></div></section>
+    <section class="card"><h3>PII types redacted</h3><div id="chPii"></div></section>
+    <section class="card"><h3>Activity by action</h3><div id="chAct"></div></section>
+  </div>
+  <p class="hint" style="margin-top:16px">Counts cover the stored log and follow the date range above.
+  Every individual row is in the AI Activities and Redacted PII tabs.</p>
+</div>
+
+<div id="tip" hidden></div>
+
+<div class="pane" id="blpane" hidden>
+  <p class="hint">Blocked sites redirect to the VerifAI block page and every attempt is logged.
+  Gemini, AI Studio and Lovable are approved AI agents and cannot be blocked.</p>
+  <div class="add"><input id="dom" placeholder="example-ai.com" autocomplete="off"><button id="addb">Block AI</button></div>
+  <div class="err" id="err"></div>
+  <ul id="bllist"></ul>
+</div>
+
+<script>
+// CSV / JSON / PDF builders + daily file naming. Shared by background & dashboard.
+(function (root) {
+  const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const pad = (n) => String(n).padStart(2, "0");
+  function names(d = new Date()) {
+    const dd = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+    return {
+      folder: `${MONTHS[d.getMonth()]}${d.getFullYear()}`,
+      ai: `AI_Activity_Logs${dd}`,
+      pii: `Redacted_Pii_Activity_Logs_${dd}`,
+    };
+  }
+  function toCSV(rows) {
+    if (!rows.length) return "";
+    const cols = Object.keys(rows[0]);
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+  }
+  // Minimal dependency-free PDF (Helvetica, auto-paginated text lines).
+  function toPDF(title, rows) {
+    const lines = [title, `Generated ${new Date().toISOString()}`, ""];
+    rows.forEach((r, i) => {
+      const s = `${i + 1}. ` + Object.entries(r).map(([k, v]) => `${k}: ${v}`).join(" | ");
+      for (let j = 0; j < s.length; j += 110) lines.push(s.slice(j, j + 110));
+    });
+    const esc = (s) => s.replace(/[^\x20-\x7E]/g, "?").replace(/([\\()])/g, "\\$1");
+    const perPage = 60, pages = [];
+    for (let i = 0; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
+    if (!pages.length) pages.push([title]);
+    const objs = [];
+    objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+    objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+    const kids = [];
+    pages.forEach((pl, idx) => {
+      const pageId = 4 + idx * 2, contId = pageId + 1;
+      kids.push(`${pageId} 0 R`);
+      const stream = "BT /F1 8 Tf 30 810 Td 11 TL " + pl.map((l) => `(${esc(l)}) '`).join(" ") + " ET";
+      objs[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contId} 0 R >>`;
+      objs[contId] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+    });
+    objs[2] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+    let pdf = "%PDF-1.4\n";
+    const offs = [];
+    for (let i = 1; i < objs.length; i++) { offs[i] = pdf.length; pdf += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
+    const x = pdf.length;
+    pdf += `xref\n0 ${objs.length}\n0000000000 65535 f \n` + offs.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+    pdf += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+    return pdf;
+  }
+  function dataUrl(mime, text) {
+    const b64 = btoa(unescape(encodeURIComponent(text)));
+    return `data:${mime};base64,${b64}`;
+  }
+  root.ShadowExport = { names, toCSV, toPDF, dataUrl };
+})(typeof self !== "undefined" ? self : window);
+
+</script>
+<script>
+// Regex-based PII redaction aligned with PIPEDA / Quebec Law 25 (Canada),
+// GDPR (EU/UK), CCPA/CPRA, HIPAA, GLBA (USA) and other common regimes.
+// Order matters: more specific patterns run first, because each rule rewrites
+// the text before the next one sees it.
+//
+// This is a DLP control, so the two kinds of error are not equal: a false
+// negative leaks real PII to an AI vendor, a false positive only over-redacts
+// the user's own prompt. Where the choice is close, we over-redact.
+//
+// Covered by tests/pii-rules.test.js - run it after changing anything here.
+(function (root) {
+  const digitsOf = (s) => s.replace(/\D/g, "");
+
+  // Luhn check digit, used by credit cards AND Canadian SINs. Length is checked
+  // separately per rule so each can set its own, rather than being baked in here.
+  function luhn(num) {
+    const d = digitsOf(num);
+    if (!d) return false;
+    let sum = 0, alt = false;
+    for (let i = d.length - 1; i >= 0; i--) {
+      let n = +d[i];
+      if (alt) { n *= 2; if (n > 9) n -= 9; }
+      sum += n; alt = !alt;
+    }
+    return sum % 10 === 0;
+  }
+  const isCard = (m) => { const n = digitsOf(m).length; return n >= 13 && n <= 19 && luhn(m); };
+
+  // Build one alternation from a word list. Lexicon rules are long lists of
+  // terms, which read better as arrays than as a wall of pipes in a literal.
+  const anyOf = (words) => words.join("|");
+  // A separated SIN ("046-581-209") is already SIN-shaped enough to redact: a
+  // mistyped or synthetic one must not slip through on a failed check digit.
+  // Only the bare 9-digit form leans on Luhn, to avoid flagging every ID number.
+  const isSin = (m) => (/[- ]/.test(m) ? true : digitsOf(m).length === 9 && luhn(m));
+
+  // Unlabelled names need a list of given names, because a name has no shape a
+  // regex can recognise. That has two honest limits: any such list is partial
+  // and culturally skewed, so a miss means nothing; and a given name that is
+  // also a place ("Victoria") over-redacts, which NOT_SURNAMES only blunts.
+  // Set this to false if the over-redaction proves worse than the leak.
+  const DETECT_UNLABELLED_NAMES = true;
+  const GIVEN_NAMES = [
+    "Aaliyah", "Aaron", "Abdul", "Abigail", "Adam", "Adrian", "Ahmed", "Aisha", "Ajay", "Akira", "Alan",
+    "Albert", "Alex", "Alexander", "Alexandra", "Alice", "Alicia", "Amanda", "Amara", "Amelia", "Amir",
+    "Amy", "Ana", "Anand", "Andrea", "Andrew", "Angela", "Anita", "Ann", "Anna", "Anne", "Anthony",
+    "Antonio", "Arjun", "Arun", "Ashley", "Barbara", "Benjamin", "Bernard", "Beth", "Bianca", "Bilal",
+    "Brandon", "Brenda", "Brian", "Bruce", "Camila", "Carlos", "Carmen", "Carol", "Caroline", "Catherine",
+    "Charles", "Charlotte", "Chen", "Cheryl", "Chloe", "Chris", "Christian", "Christina", "Christine",
+    "Christopher", "Claire", "Clara", "Claudia", "Colin", "Craig", "Daniel", "Danielle", "David", "Deborah",
+    "Declan", "Denis", "Dennis", "Diana", "Diego", "Donald", "Donna", "Dorothy", "Douglas", "Edward",
+    "Eileen", "Elaine", "Eleanor", "Elena", "Eli", "Elizabeth", "Emily", "Emma", "Eric", "Erica", "Esther",
+    "Ethan", "Eva", "Evelyn", "Fatima", "Fernando", "Fiona", "Frances", "Francis", "Frank", "Gabriel",
+    "Gabriela", "Gavin", "Gayathri", "George", "Gerald", "Gillian", "Grace", "Graham", "Gregory", "Hannah",
+    "Harold", "Harry", "Hassan", "Heather", "Helen", "Henry", "Hiroshi", "Holly", "Hugo", "Ian", "Ibrahim",
+    "Imran", "Irene", "Isaac", "Isabel", "Isabella", "Ivan", "Jack", "Jacob", "Jacqueline", "James", "Jane",
+    "Janet", "Jason", "Javier", "Jean", "Jeffrey", "Jennifer", "Jeremy", "Jessica", "Jesus", "Jin", "Joan",
+    "Joanne", "Joel", "John", "Jonathan", "Jordan", "Jose", "Joseph", "Joshua", "Joyce", "Juan", "Judith",
+    "Julia", "Julian", "Julie", "Justin", "Kai", "Karen", "Katherine", "Kathleen", "Kathryn", "Keith",
+    "Kelly", "Kenneth", "Kevin", "Khalid", "Kim", "Kiran", "Kyle", "Laura", "Lauren", "Lawrence", "Lee",
+    "Leila", "Leo", "Leonard", "Li", "Liam", "Linda", "Lisa", "Liu", "Louise", "Lucas", "Lucy", "Luis",
+    "Luke", "Madison", "Mahmoud", "Malik", "Manuel", "Marcus", "Margaret", "Maria", "Marie", "Marilyn",
+    "Mario", "Mark", "Martin", "Mary", "Mateo", "Matthew", "Maureen", "Maya", "Megan", "Mei", "Melissa",
+    "Michael", "Michelle", "Miguel", "Mohamed", "Mohammed", "Monica", "Nancy", "Naomi", "Natalie",
+    "Nathan", "Neil", "Nicholas", "Nicole", "Nina", "Noah", "Norman", "Olga", "Oliver", "Olivia",
+    "Oluwaseun", "Omar", "Oscar", "Owen", "Pamela", "Patricia", "Patrick", "Paul", "Paula", "Pedro",
+    "Peter", "Philip", "Phillip", "Priya", "Rachel", "Rahul", "Raj", "Ramesh", "Raymond", "Rebecca",
+    "Reza", "Ricardo", "Richard", "Rita", "Robert", "Roberto", "Robin", "Rodney", "Roger", "Ronald",
+    "Rosa", "Rose", "Roy", "Russell", "Ruth", "Ryan", "Sabrina", "Sakura", "Salma", "Samantha", "Samuel",
+    "Sandra", "Sanjay", "Sara", "Sarah", "Scott", "Sean", "Sergey", "Shannon", "Sharon", "Shirley",
+    "Simon", "Siobhan", "Sofia", "Sonia", "Sophia", "Stephanie", "Stephen", "Steven", "Susan", "Sylvia",
+    "Tanya", "Tara", "Teresa", "Terry", "Thabo", "Theresa", "Thomas", "Tiffany", "Timothy", "Tina",
+    "Tracy", "Trevor", "Tyler", "Valerie", "Vanessa", "Victor", "Victoria", "Vijay", "Vincent", "Virginia",
+    "Vivian", "Walter", "Wayne", "Wendy", "William", "Wei", "Xiao", "Yan", "Yasmin", "Yuki", "Yusuf",
+    "Zachary", "Zainab", "Zara", "Zoe",
+  ];
+  // Capitalised words that follow a given name without making it a person:
+  // place names, institutions and street types.
+  const NOT_SURNAMES = [
+    "Street", "St", "Avenue", "Ave", "Road", "Rd", "Drive", "Dr", "Lane", "Ln", "Boulevard", "Blvd",
+    "Way", "Court", "Ct", "Crescent", "Cres", "Place", "Plaza", "Square", "Terrace", "Gardens", "Heights",
+    "City", "Island", "Park", "Bay", "Harbour", "Harbor", "Beach", "Lake", "River", "Creek", "Falls",
+    "Springs", "Valley", "Hill", "Junction", "Bridge", "Tower", "Mall", "Market", "County", "Province",
+    "State", "Airport", "Station", "University", "College", "School", "Academy", "Institute", "Hospital",
+    "Centre", "Center", "Church", "Cathedral", "Library", "Museum", "Theatre", "Theater", "Day", "Week",
+  ];
+
+  // Conditions, treatments and states that are health information on their own.
+  // Not exhaustive and never will be - it covers the common cases, and section
+  // 2.1 of SECURITY-REVIEW.md says what that does and does not buy you.
+  const CONDITIONS = [
+    "diabetes", "diabetic", "asthma", "asthmatic", "hypertension", "hypotension", "cancer", "carcinoma",
+    "melanoma", "leukaemia", "leukemia", "lymphoma", "tumour", "tumor", "metastatic", "malignant", "benign",
+    "remission", "chemotherapy", "radiotherapy", "immunotherapy", "hiv", "aids", "hepatitis", "tuberculosis",
+    "epilepsy", "seizures?", "depression", "depressive", "anxiety disorder", "bipolar", "schizophrenia",
+    "psychosis", "ptsd", "adhd", "autism", "autistic", "dementia", "alzheimer'?s?", "parkinson'?s?",
+    "multiple sclerosis", "lupus", "arthritis", "osteoporosis", "fibromyalgia", "crohn'?s?", "colitis",
+    "coeliac", "celiac", "irritable bowel", "gerd", "kidney disease", "renal failure", "dialysis", "cirrhosis",
+    "copd", "emphysema", "bronchitis", "pneumonia", "sleep apnoea", "sleep apnea", "migraines?", "stroke",
+    "heart failure", "angina", "arrhythmia", "atrial fibrillation", "myocardial infarction", "heart attack",
+    "cholesterol", "hyperlipidaemia", "hyperlipidemia", "thyroid", "hypothyroidism", "hyperthyroidism",
+    "anaemia", "anemia", "sickle cell", "thalassaemia", "thalassemia", "haemophilia", "hemophilia",
+    "cystic fibrosis", "muscular dystrophy", "endometriosis", "pcos", "infertility", "miscarriage",
+    "menopause", "eczema", "psoriasis", "rosacea", "vitiligo", "alopecia", "glaucoma", "cataracts?",
+    "macular degeneration", "tinnitus", "obesity", "anorexia", "bulimia", "eating disorder", "addiction",
+    "alcoholism", "substance abuse", "overdose", "self-harm", "suicidal", "transplant", "biopsy",
+    "immunocompromised", "anaphylaxis", "long covid", "gluten-free", "lactose intolerant",
+  ];
+  // Endings distinctive enough to name a drug on their own.
+  const DRUG_SUFFIXES = [
+    "cillin", "mycin", "statin", "pril", "sartan", "olol", "prazole", "azole", "tidine", "caine",
+    "codone", "formin", "terol", "tamol", "zepam", "zolam", "tinib", "cycline", "oxacin", "mab", "nib",
+  ];
+
+  const RULES = [
+    { type: "EMAIL", laws: "PIPEDA, GDPR, CCPA", re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
+    { type: "IBAN", laws: "GDPR, PSD2", re: /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b/g },
+    { type: "CREDIT_CARD", laws: "PCI-DSS, GLBA, PIPEDA", re: /\b(?:\d[ -]?){13,19}\b/g, check: isCard },
+    { type: "ON_HEALTH_CARD", laws: "PHIPA (Ontario), PIPEDA", re: /\b\d{4}[- ]\d{3}[- ]\d{3}[- ]?[A-Z]{2}\b/gi },
+    { type: "QC_HEALTH_CARD", laws: "Law 25 (Quebec), PIPEDA", re: /\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/g },
+    { type: "US_SSN", laws: "CCPA, GLBA, HIPAA", re: /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g },
+    // Separators optional, so an unspaced SIN is caught too. A real SIN passes
+    // Luhn, which is what keeps this from flagging every 9-digit order number.
+    { type: "CA_SIN", laws: "PIPEDA, Law 25", re: /\b\d{3}[- ]?\d{3}[- ]?\d{3}\b/g, check: isSin },
+    { type: "UK_NINO", laws: "UK GDPR, DPA 2018", re: /\b[A-CEGHJ-PR-TW-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b/g },
+    { type: "PASSPORT", laws: "GDPR, PIPEDA, CCPA", re: /\b(?:passport(?:\s*(?:no|number|#))?[:\s#]*)(?=[A-Z0-9]*\d)[A-Z0-9]{6,9}\b/gi },
+    // Separators optional: a pasted "4165550123" is as much PII as "416-555-0123".
+    // This does flag bare 10-digit numbers, which we accept as over-redaction.
+    { type: "PHONE", laws: "PIPEDA, GDPR, CCPA, TCPA", re: /(?<!\d)(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g },
+    // Not preceded by "v" or "version", so semantic version numbers such as
+    // "version 1.2.3.4" survive. Prompts to AI coding tools are full of them.
+    { type: "IP_ADDRESS", laws: "GDPR (online identifier), CCPA", re: /(?<!\bv)(?<!\bversion\s)\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g },
+    { type: "DATE_OF_BIRTH", laws: "HIPAA, GDPR, PIPEDA", re: /\b(?:dob|date of birth|born)[:\s]*\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b/gi },
+    { type: "CA_POSTAL_CODE", laws: "PIPEDA", re: /\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][ -]?\d[ABCEGHJ-NPRSTV-Z]\d\b/gi },
+    { type: "UK_POSTCODE", laws: "UK GDPR, DPA 2018", re: /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/g },
+    { type: "US_ZIP", laws: "HIPAA (geo identifier)", re: /\b\d{5}-\d{4}\b/g },
+    // Case-insensitive, so "123 main street" is caught as well as "123 Main Street".
+    // --- Label-anchored identifiers ---------------------------------------
+    // These values are too generic to match on shape, so the LABEL carries the
+    // evidence. Lookbehind matches the label without consuming it, so only the
+    // value is replaced - the mistake that once made "Passport Number" redact
+    // itself. Works on prose ("my routing number is ..."); a table whose header
+    // row sits far from its values is out of reach, by design.
+    { type: "MEDICAL_RECORD_NUMBER", laws: "HIPAA, PHIPA", re: /(?<=\bmrn[:\s#]{0,3}|\bmedical record (?:no|number)[:\s#]{0,3})\d{4,12}\b/gi },
+    { type: "BANK_ACCOUNT", laws: "GLBA, PIPEDA, PSD2", re: /(?<=\b(?:bank )?acc(?:oun)?t(?:\s*(?:no|number|#))?[:\s#]{0,3})\d{7,17}\b/gi },
+    { type: "ROUTING_NUMBER", laws: "GLBA, PCI-DSS", re: /(?<=\brouting(?:\s*(?:no|number|#))?[:\s#]{0,3}|\baba[:\s#]{0,3})\d{9}\b/gi },
+    { type: "UK_SORT_CODE", laws: "UK GDPR, PSD2", re: /(?<=\bsort\s?code[:\s#]{0,3})\d{2}[- ]?\d{2}[- ]?\d{2}\b/gi },
+    { type: "AB_HEALTH_CARD", laws: "HIA (Alberta), PIPEDA", re: /(?<=\bahcip[:\s#]{0,3}|\bphn[:\s#]{0,3})\d{5}\s?\d{4}\b/gi },
+    { type: "BC_HEALTH_CARD", laws: "FIPPA (BC), PIPEDA", re: /(?<=\bphn[:\s#]{0,3}|\bpersonal health (?:no|number)[:\s#]{0,3})\d{4}\s?\d{3}\s?\d{3}\b/gi },
+
+    { type: "STREET_ADDRESS", laws: "PIPEDA, GDPR, CCPA", re: /\b\d{1,5}\s+(?:[A-Za-z]+\s){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Way|Crescent|Cres)\b\.?/gi },
+    // French/Quebec form, where the street type precedes the name.
+    { type: "STREET_ADDRESS", laws: "Law 25 (Quebec), PIPEDA", re: /\b\d{1,5}\s+(?:rue|av|avenue|boul|boulevard|chemin|ch|place|c\u00f4te|croissant)\s+[A-Za-z\u00c0-\u00ff'-]+(?:\s+[A-Za-z\u00c0-\u00ff'-]+){0,2}\b/gi },
+    // --- Health information (GDPR Art.9 special category; HIPAA/PHIPA PHI) ---
+    // Three signals, because a drug or condition name has no distinguishing
+    // shape: a lexicon of conditions, a dose, and a dose form.
+    { type: "HEALTH_CONDITION", laws: "HIPAA, PHIPA, GDPR Art.9", re: new RegExp("\\b(?:type\\s?[12]\\s+)?(?:" + anyOf(CONDITIONS) + ")\\b", "gi") },
+    { type: "MEDICATION", laws: "HIPAA, PHIPA, GDPR Art.9", re: /\b[A-Za-z][A-Za-z-]{3,}\s+\d+(?:\.\d+)?\s*(?:mg|mcg|ug|g|ml|iu|units?)\b(?:\s*(?:bid|tid|qid|qd|od|bd|hs|prn|daily|nightly|weekly))?/gi },
+    { type: "MEDICATION", laws: "HIPAA, PHIPA, GDPR Art.9", re: /\b[A-Z][a-z]{3,}\s+(?:inhaler|puffer|tablets?|capsules?|injection|syrup|ointment|patch|infusion|insulin|drops)\b(?:\s*(?:prn|bid|tid|qid|daily|nightly))?/g },
+    // Drug names by their distinctive endings, for a mention with no dose.
+    { type: "MEDICATION", laws: "HIPAA, PHIPA, GDPR Art.9", re: new RegExp("\\b[A-Z][a-z]*(?:" + anyOf(DRUG_SUFFIXES) + ")\\b", "g") },
+
+    // --- Personal names ---------------------------------------------------
+    // Labelled first: high precision, and the realistic shape in a typed prompt.
+    { type: "PERSON_NAME", laws: "PIPEDA, GDPR, CCPA", re: /(?<=\b(?:my name is|full ?name|patient|client|employee|customer|contact)[:\s]{1,3})[A-Z][\w'-]+(?:\s+[A-Z][\w'-]+){1,2}\b/g },
+    // Unlabelled: a known given name followed by a capitalised word that is not
+    // a place or institution. Opt out with DETECT_UNLABELLED_NAMES above.
+    { type: "PERSON_NAME", laws: "PIPEDA, GDPR, CCPA", flag: DETECT_UNLABELLED_NAMES,
+      re: new RegExp("\\b(?:" + anyOf(GIVEN_NAMES) + ")(?:-[A-Z][a-z]+)?\\s+(?!(?:" + anyOf(NOT_SURNAMES) + ")\\b)[A-Z]'?[A-Z]?[a-z][A-Za-z'-]*\\b", "g") },
+  ];
+
+  // A rule with flag === false is switched off and never consulted.
+  const ACTIVE = RULES.filter((r) => r.flag === undefined || r.flag);
+
+  function redact(text) {
+    let out = String(text || "");
+    const findings = [];
+    for (const r of ACTIVE) {
+      out = out.replace(r.re, (m) => {
+        if (r.check && !r.check(m)) return m;
+        findings.push({ type: r.type, laws: r.laws, length: m.length });
+        return `[REDACTED_${r.type}]`;
+      });
+    }
+    return { redacted: out, findings };
+  }
+
+  root.ShadowPII = { redact, RULES: ACTIVE };
+})(typeof self !== "undefined" ? self : window);
+
+// Only used by the generated single-file dashboard (dist/verifai-dashboard.html).
+//
+// In a real extension context this does nothing at all: chrome.runtime.id only
+// exists there, and the page then talks to the service worker as usual. Opened
+// from disk there is no extension, so this stands in for the APIs and generates
+// sample rows through the REAL redaction rules, and marks the page as a demo so
+// nobody mistakes it for live data.
+(function () {
+  const inExtension = typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id;
+  if (inExtension) return;
+
+  const TOOLS = ["gemini.google.com", "chatgpt.com", "claude.ai", "lovable.dev", "perplexity.ai",
+    "copilot.microsoft.com", "deepseek.com", "poe.com", "grok.com"];
+  const ACTIONS = ["PROMPT_SUBMITTED", "BLOCKED", "ALLOWED_VISIT", "PASTE", "BLOCKED_EMBED",
+    "FILE_UPLOAD", "BLOCKLIST_ADD"];
+  // Synthetic records only - reserved 555 numbers, example.* domains, test card
+  // numbers. These describe no real person.
+  const SAMPLES = [
+    "my email is jeanluc.tremblay@example.ca and my sin is 046-581-209",
+    "Patient: Priya Raman, Type 2 diabetes; Metformin 500 mg BID",
+    "call me on +1-416-555-0248 after 5pm",
+    "card 4111 1111 1111 1111 expires next year",
+    "summarise this quarter's revenue by region",
+    "MRN 4471982, Hypertension; Lisinopril 10 mg daily",
+    "77 Bellwood Avenue, Toronto, ON, M4S 1T9",
+    "ask Elena Vasquez to review the deployment plan",
+  ];
+  const pick = (a) => a[Math.floor(Math.pow(Math.random(), 1.8) * a.length)];
+
+  const ai = [], pii = [];
+  for (let i = 0; i < 420; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - Math.floor(Math.pow(Math.random(), 1.4) * 14));
+    d.setHours(Math.floor(Math.random() * 24), Math.floor(Math.random() * 60));
+    const id = "demo" + i, action = pick(ACTIONS), tool = pick(TOOLS), ts = d.toISOString();
+    const typed = action === "PROMPT_SUBMITTED" || action === "PASTE";
+    const text = typed ? SAMPLES[i % SAMPLES.length] : "";
+    const { redacted, findings } = typed ? ShadowPII.redact(text) : { redacted: "", findings: [] };
+    ai.push({ id, timestamp: ts, tool, url: "https://" + tool + "/chat", action,
+      detail: action === "FILE_UPLOAD" ? "File attached" : "", prompt_redacted: redacted,
+      pii_found: findings.length });
+    findings.forEach((f, j) => pii.push({ id: id + "p" + j, activity_id: id, timestamp: ts, tool,
+      pii_type: f.type, laws: f.laws, original_length: f.length, redacted_text: redacted }));
+  }
+
+  let blocklist = ["chatgpt.com", "claude.ai", "perplexity.ai", "poe.com", "deepseek.com", "grok.com"];
+  globalThis.chrome = {
+    runtime: {
+      openOptionsPage() {},
+      sendMessage(msg, reply) {
+        if (!reply) return;
+        if (msg.type === "GET_LOGS") return reply({ ai, pii, totals: { ai: ai.length, pii: pii.length }, max: 50000 });
+        if (msg.type === "GET_BLOCKLIST") return reply({ list: blocklist });
+        if (msg.type === "ADD_BLOCK") {
+          const d = String(msg.domain || "").trim().toLowerCase();
+          if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return reply({ error: "Enter a valid website, e.g. example-ai.com" });
+          blocklist = [...new Set([...blocklist, d])];
+          return reply({ list: blocklist });
+        }
+        if (msg.type === "REMOVE_BLOCK") { blocklist = blocklist.filter((x) => x !== msg.domain); return reply({ list: blocklist }); }
+        if (msg.type === "CLEAR") { ai.length = 0; pii.length = 0; return reply(true); }
+        return reply(true);
+      },
+    },
+    // Real downloads, so the export buttons work in the demo too.
+    downloads: {
+      download({ url, filename }) {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = String(filename).split("/").pop();
+        a.click();
+      },
+    },
+  };
+
+  addEventListener("DOMContentLoaded", () => {
+    const b = document.createElement("div");
+    b.textContent = "DEMO — synthetic sample data, not live logs";
+    b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:100;background:#f59e0b;color:#111;"
+      + "font:600 12px system-ui;text-align:center;padding:5px";
+    document.body.appendChild(b);
+    document.body.style.paddingTop = "26px";
+  });
+})();
+
+</script>
+<script>
+let tab = "ov", data = { ai: [], pii: [], totals: { ai: 0, pii: 0 }, max: 0 }, blocklist = [];
+let sort = { col: "timestamp", dir: -1 };
+const expanded = new Set();                   // ids of rows expanded to full detail
+const COLS = {
+  ai: ["timestamp", "tool", "action", "detail", "prompt_redacted", "pii_found", "url"],
+  pii: ["timestamp", "tool", "pii_type", "laws", "original_length", "redacted_text"],
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// What the analyst is actually looking at: search + action + date range, then sort.
+function visible() {
+  const q = $("q").value.trim().toLowerCase(), act = $("act").value, from = $("from").value, to = $("to").value;
+  const cols = COLS[tab];
+  const rows = data[tab].filter((r) => {
+    if (tab === "ai" && act && r.action !== act) return false;
+    const day = String(r.timestamp || "").slice(0, 10);
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    return !q || cols.some((c) => String(r[c] ?? "").toLowerCase().includes(q));
+  });
+  const { col, dir } = sort;
+  return rows.sort((a, b) => {
+    const x = a[col], y = b[col];
+    const n = typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""));
+    return n * dir;
+  });
+}
+
+// Keep the action filter in step with the actions actually present, without losing the selection.
+function syncActions() {
+  const seen = [...new Set(data.ai.map((r) => r.action).filter(Boolean))].sort();
+  const sel = $("act");
+  if (sel.dataset.seen === seen.join()) return;
+  sel.dataset.seen = seen.join();
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All actions</option>' + seen.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+  sel.value = seen.includes(cur) ? cur : "";
+}
+
+function render() {
+  const logs = tab === "ai" || tab === "pii";
+  $("tools").hidden = tab === "bl";
+  $("out").hidden = !logs;
+  $("ret").hidden = !logs;
+  $("blpane").hidden = tab !== "bl";
+  $("ovpane").hidden = tab !== "ov";
+  // The search box, exports and Clear only make sense against a table of rows.
+  document.querySelectorAll("[data-hide-ov]").forEach((n) => { n.style.display = tab === "ov" ? "none" : ""; });
+  // Set after that loop, which would otherwise un-hide it on the PII tab.
+  $("act").style.display = tab === "ai" ? "" : "none";
+  const blocked = data.ai.filter((r) => r.action === "BLOCKED" || r.action === "BLOCKED_EMBED").length;
+  $("sum").textContent = `${data.ai.length} activities · ${blocked} blocked · ${data.pii.length} PII redactions`;
+  if (tab === "ov") return renderOverview();
+  if (tab === "bl") return renderBlocklist();
+  syncActions();
+
+  // Logs live only in storage now, so say plainly when older entries have been dropped.
+  const held = data[tab].length, total = Math.max(data.totals[tab] || 0, held), rows = visible();
+  const trimmed = total - held;
+  $("ret").innerHTML = `Showing <b>${rows.length}</b> of ${held} stored row${held === 1 ? "" : "s"}`
+    + (trimmed > 0 ? ` · <b>${trimmed}</b> older entr${trimmed === 1 ? "y" : "ies"} dropped (cap ${data.max || "?"})` : "")
+    + ` · nothing is written to disk unless you click a download button`;
+
+  const out = $("out");
+  if (!rows.length) { out.innerHTML = '<div class="empty">No entries match the current filters.</div>'; return; }
+  const cols = COLS[tab], arrow = (c) => (sort.col === c ? (sort.dir < 0 ? " ▼" : " ▲") : "");
+  const head = cols.map((c) => `<th data-c="${c}">${c}${arrow(c)}</th>`).join("");
+  const body = rows.map((r) => {
+    const cells = cols.map((c) => `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`).join("");
+    const det = expanded.has(r.id)
+      ? `<tr class="det"><td colspan="${cols.length}"><pre>${esc(JSON.stringify(r, null, 2))}</pre></td></tr>`
+      : "";
+    return `<tr class="row" data-id="${esc(r.id)}">${cells}</tr>${det}`;
+  }).join("");
+  out.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+
+  out.querySelectorAll("thead th").forEach((th) => th.onclick = () => {
+    const c = th.dataset.c;
+    sort = { col: c, dir: sort.col === c ? -sort.dir : -1 };
+    render();
+  });
+  out.querySelectorAll("tr.row").forEach((tr) => tr.onclick = () => {
+    const id = tr.dataset.id;
+    expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+    render();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Overview tab. Headline counts as stat tiles, then one ranked breakdown per
+// question. Single series each, so one hue and no legend: the card title names
+// what the bars are, and the figure sits beside every bar.
+// ---------------------------------------------------------------------------
+const DAYS = 14;
+const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "K" : n.toLocaleString());
+const dayOf = (r) => String(r.timestamp || "").slice(0, 10);
+
+function inDateRange(r) {
+  const day = dayOf(r), from = $("from").value, to = $("to").value;
+  return !((from && day < from) || (to && day > to));
+}
+
+function tally(rows, key) {
+  const m = new Map();
+  for (const r of rows) { const k = key(r); if (k) m.set(k, (m.get(k) || 0) + 1); }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+// Past the 7th slot the tail stops being readable, so it folds into "Other"
+// rather than growing the chart.
+function topN(pairs, n = 7) {
+  if (pairs.length <= n) return pairs;
+  const tail = pairs.slice(n - 1).reduce((sum, [, c]) => sum + c, 0);
+  return [...pairs.slice(0, n - 1), ["Other", tail]];
+}
+
+function bars(id, pairs, noun) {
+  const total = pairs.reduce((sum, [, c]) => sum + c, 0);
+  if (!total) { $(id).innerHTML = '<p class="empty sm">Nothing recorded yet.</p>'; return; }
+  const max = Math.max(...pairs.map(([, c]) => c));
+  $(id).innerHTML = '<ul class="bars">' + pairs.map(([name, c]) => {
+    const share = Math.round((c / total) * 100), tip = `${name} · ${c} ${noun} · ${share}%`;
+    return `<li tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}">`
+      + `<span class="bl">${esc(name)}</span>`
+      + `<span class="bw"><i style="width:${((c / max) * 100).toFixed(1)}%"></i></span>`
+      + `<b class="bv">${fmt(c)}</b></li>`;
+  }).join("") + "</ul>";
+}
+
+function columns(id, rows) {
+  const byDay = new Map();
+  for (const r of rows) { const d = dayOf(r); byDay.set(d, (byDay.get(d) || 0) + 1); }
+  const series = [];
+  for (let i = DAYS - 1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    series.push([String(d.getDate()), byDay.get(key) || 0, key]);
+  }
+  const max = Math.max(1, ...series.map(([, c]) => c));
+  $(id).innerHTML = '<div class="cols">' + series.map(([label, c, key]) => {
+    const tip = `${key} · ${c} activit${c === 1 ? "y" : "ies"}`;
+    return `<div class="col" tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}">`
+      + `<i style="height:${((c / max) * 100).toFixed(1)}%"></i><span>${label}</span></div>`;
+  }).join("") + "</div>";
+}
+
+// Every mark gets a tooltip on hover AND on keyboard focus, so the detail is
+// not mouse-only.
+function wireTips(root) {
+  root.querySelectorAll("[data-tip]").forEach((n) => {
+    const show = (e) => {
+      const t = $("tip");
+      t.textContent = n.dataset.tip;
+      t.hidden = false;
+      const r = n.getBoundingClientRect();
+      const x = e.clientX || r.left + r.width / 2;
+      t.style.left = Math.max(8, Math.min(window.innerWidth - t.offsetWidth - 8, x - t.offsetWidth / 2)) + "px";
+      t.style.top = Math.max(8, r.top - t.offsetHeight - 8) + "px";
+    };
+    const hide = () => { $("tip").hidden = true; };
+    n.onmouseenter = show; n.onmousemove = show; n.onfocus = show;
+    n.onmouseleave = hide; n.onblur = hide;
+  });
+}
+
+function renderOverview() {
+  const ai = data.ai.filter(inDateRange), pii = data.pii.filter(inDateRange);
+  const count = (...actions) => ai.filter((r) => actions.includes(r.action)).length;
+  const tiles = [
+    ["Activities", ai.length],
+    ["Blocked attempts", count("BLOCKED", "BLOCKED_EMBED")],
+    ["Prompts submitted", count("PROMPT_SUBMITTED")],
+    ["PII items redacted", pii.length],
+  ];
+  $("kpis").innerHTML = tiles.map(([k, v]) =>
+    `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${fmt(v)}</div></div>`).join("");
+
+  columns("chDay", ai);
+  bars("chTool", topN(tally(ai, (r) => r.tool)), "activities");
+  bars("chPii", topN(tally(pii, (r) => r.pii_type)), "redactions");
+  bars("chAct", topN(tally(ai, (r) => r.action)), "activities");
+  wireTips($("ovpane"));
+}
+
+function renderBlocklist() {
+  $("bllist").innerHTML = blocklist.length
+    ? [...blocklist].sort().map((d) => `<li><span>${esc(d)}</span><button data-d="${esc(d)}">Remove</button></li>`).join("")
+    : '<li><span>No sites blocked.</span></li>';
+  $("bllist").querySelectorAll("button[data-d]").forEach((b) => b.onclick = () => send("REMOVE_BLOCK", b.dataset.d));
+}
+
+function send(type, domain) {
+  chrome.runtime.sendMessage({ type, domain }, (res) => {
+    $("err").textContent = (res && res.error) || "";
+    if (res && res.list) { blocklist = res.list; renderBlocklist(); }
+    if (res && !res.error) $("dom").value = "";
+  });
+}
+
+let sig = null;
+function load(force) {
+  chrome.runtime.sendMessage({ type: "GET_LOGS" }, (d) => {
+    const s = `${d.ai.length}|${d.pii.length}|${(d.ai[0] || {}).id}|${(d.pii[0] || {}).id}`;
+    data = d;
+    if (force || s !== sig) { sig = s; render(); }
+  });
+  if (tab === "bl") chrome.runtime.sendMessage({ type: "GET_BLOCKLIST" }, ({ list }) => { blocklist = list; renderBlocklist(); });
+}
+
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
+  tab = b.dataset.t;
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
+  sort = { col: "timestamp", dir: -1 };
+  expanded.clear();
+  load(true);
+});
+["q", "act", "from", "to"].forEach((id) => $(id).oninput = render);
+$("reset").onclick = () => { ["q", "from", "to"].forEach((id) => $(id).value = ""); $("act").value = ""; render(); };
+$("addb").onclick = () => send("ADD_BLOCK", $("dom").value);
+$("dom").onkeydown = (e) => { if (e.key === "Enter") $("addb").click(); };
+
+// Downloads are user-initiated only, and export exactly the rows on screen.
+document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {
+  const n = ShadowExport.names(), base = tab === "ai" ? n.ai : n.pii, rows = visible(), f = b.dataset.f;
+  const title = tab === "ai" ? "AI Activity Logs" : "Redacted PII Activity Logs";
+  const body = f === "csv" ? ShadowExport.toCSV(rows) : f === "json" ? JSON.stringify(rows, null, 2) : ShadowExport.toPDF(title, rows);
+  const mime = { csv: "text/csv", json: "application/json", pdf: "application/pdf" }[f];
+  const url = ShadowExport.dataUrl(mime, body), filename = `${n.folder}/${base}.${f}`;
+  chrome.runtime.sendMessage({ type: "NAMED_DOWNLOAD", url, filename }, () => chrome.downloads.download({ url, filename, conflictAction: "overwrite" }));
+});
+$("clear").onclick = () => confirm("Clear all logs? They are not saved to disk, so this cannot be undone.")
+  && chrome.runtime.sendMessage({ type: "CLEAR" }, load);
+
+load(); setInterval(load, 3000);
+
+</script>
+</body></html>

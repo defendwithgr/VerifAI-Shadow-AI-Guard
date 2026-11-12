@@ -44,7 +44,8 @@ extension/            the Manifest V3 extension
   exporters.js        CSV / JSON / dependency-free PDF writers
   blocked.html        interstitial shown on a blocked navigation
 tests/                unit tests for the redaction rules
-dist/                 packaged installer zip
+tools/                build script for the single-file dashboard
+dist/                 packaged installer zip + portable single-file dashboard
 install.sh            macOS / Linux installer
 install-windows.ps1   Windows installer
 README-INSTALL.txt    end-user install and verification guide
@@ -64,6 +65,26 @@ node tests/pii-rules.test.js --explain  # also print which rule claimed what
 guards for technical prose, and the known
 gaps recorded as explicit expect-nothing cases — so if a future change starts
 catching one of them, the test fails and asks to be updated.
+
+## The portable dashboard
+
+`dist/verifai-dashboard.html` is a single self-contained file — no folder, no
+assets, no dependencies. Open it from anywhere, move it, or send it to someone.
+
+- **From disk** it generates synthetic sample rows through the real redaction
+  rules and marks itself `DEMO` so it cannot be mistaken for live logs.
+- **Inside the extension** (`chrome.runtime.id` present) the shim disables itself
+  and the page reads the actual logs.
+
+Regenerate it after changing the dashboard, `exporters.js` or `pii.js`:
+
+```bash
+node tools/build-dashboard.js
+```
+
+`extension/dashboard.html` remains the source of truth and is what the extension
+ships, so the live export path has no duplicate copy to drift from. The single
+file is a build output.
 
 ## Installing for testing
 
