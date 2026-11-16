@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "properties": {
+    "allowedAgents": {
+      "title": "Approved AI agents",
+      "description": "Websites where AI use is allowed and everything typed or pasted is redacted first, e.g. gemini.google.com. Replaces the built-in list. Subdomains are included.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "blockedAgents": {
+      "title": "Blocked AI agents",
+      "description": "Websites that redirect to the VerifAI block page, e.g. chatgpt.com. Replaces the built-in list. Subdomains are included; an approved subdomain of a blocked site stays approved.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "localDashboard": {
+      "title": "Dashboard on each computer",
+      "description": "\"disabled\" (the default) removes the dashboard from managed computers. \"enabled\" keeps it, behind the admin passcode, for troubleshooting; the lists stay read-only either way.",
+      "type": "string",
+      "enum": ["disabled", "enabled"]
+    },
+    "organizationName": {
+      "title": "Organization name",
+      "description": "Shown to employees in the VerifAI popup, e.g. \"Acme Corp monitors the use of AI tools in this browser.\"",
+      "type": "string"
+    }
+  }
+}

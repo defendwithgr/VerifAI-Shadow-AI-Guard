@@ -58,8 +58,9 @@ company/                  company edition
     dashboard.html/.js    options page: overview, logs, settings
     popup.html/.js        toolbar panel shown to employees
     blocked.html/.js      interstitial shown on a blocked navigation
+    managed_schema.json   the settings IT can push (managed mode)
   installer/              install scripts + README-INSTALL.txt
-  tests/                  list, admin and policy tests, against a fake Chrome
+  tests/                  list, admin and managed-mode tests, against a fake Chrome
 household/                household edition (not started; see its README)
 tools/                    build, test and packaging scripts
 build/                    generated, not committed: the folder to load in Chrome
@@ -102,6 +103,26 @@ node core/tests/pii-rules.test.js --explain    # also print which rule claimed w
 The company tests run the real service worker code in a `vm` sandbox per test,
 the way Chrome runs it: files loaded with `importScripts` share their top-level
 bindings, and nothing carries over between tests.
+
+## Managed mode (company edition)
+
+When IT pushes VerifAI's settings through Chrome policy, the lists come from the
+policy, employees can't change them, and the dashboard leaves employees'
+computers. The settings and their JSON are in
+`company/installer/README-INSTALL.txt`; the schema is
+`company/extension/managed_schema.json`.
+
+To try it on your own Mac without an IT department:
+
+```bash
+node tools/build.js company                        # then load build/company/ in Chrome
+node tools/make-test-policy.js <extension-id> --org "Acme Corp"
+open build/verifai-test-policy.mobileconfig       # approve in System Settings > Device Management
+```
+
+Then open `chrome://policy` and click **Reload policies**: the four VerifAI
+settings should appear under the extension. Remove the profile in System
+Settings when you are done.
 
 ## The portable dashboard
 

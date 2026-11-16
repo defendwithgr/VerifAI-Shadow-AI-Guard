@@ -33,16 +33,55 @@ const ALLOW = ["al_added", "al_removed", DEFAULT_ALLOWED];
 const BLOCK = ["bl_added", "bl_removed", DEFAULT_BLOCKED];
 let ALLOWED = DEFAULT_ALLOWED.slice(), BLOCKED = DEFAULT_BLOCKED.slice();
 
+// Where the lists come from. By default they are edited on this computer. An
+// edition can supply a policy source instead - the company edition reads its
+// IT's Chrome policy - and while that source returns a policy, it owns BOTH
+// lists outright and local editing is refused. One owner means a local approval
+// can never override a block set by policy.
+//   source() -> null                           not managed
+//   source() -> { allowed?: [], blocked?: [] }  managed; an omitted list is the default
+let policySource = async () => null;
+function setPolicySource(fn) { policySource = fn; }
+let POLICY = null;                             // the policy in force, or null
+
+// A policy's entries are cleaned and checked like typed input; bad ones are
+// dropped rather than trusted, and counted so the drop can be logged.
+function fromPolicy(list, fallback) {
+  if (!Array.isArray(list)) return { list: fallback, dropped: 0 };
+  const clean = list.map(cleanDomain).filter((d) => VALID_DOMAIN.test(d));
+  return { list: [...new Set(clean)], dropped: list.length - clean.length };
+}
+
+// Reads can overlap - a policy often arrives while the startup read is still in
+// flight - and they take different paths, so an older read can finish after a
+// newer one. Only the most recently started read may update the shared lists;
+// a read that has been overtaken discards its result instead of writing it.
+let listGeneration = 0;
 async function getLists() {
-  const s = await chrome.storage.local.get(LIST_KEYS);
-  const effective = (defs, added = [], removed = []) => [...new Set([...defs.filter((d) => !removed.includes(d)), ...added])];
-  ALLOWED = effective(DEFAULT_ALLOWED, s.al_added, s.al_removed);
-  BLOCKED = effective(DEFAULT_BLOCKED, s.bl_added, s.bl_removed).filter((d) => !match(d.split("/")[0], ALLOWED));
-  return { allowed: ALLOWED, blocked: BLOCKED, defaults: { allowed: DEFAULT_ALLOWED, blocked: DEFAULT_BLOCKED } };
+  const mine = ++listGeneration;
+  let policy = null, allowed, blocked;
+  try { policy = await policySource(); } catch { policy = null; }
+  if (policy) {
+    const a = fromPolicy(policy.allowed, DEFAULT_ALLOWED), b = fromPolicy(policy.blocked, DEFAULT_BLOCKED);
+    allowed = a.list;
+    blocked = b.list.filter((d) => !match(d.split("/")[0], allowed));
+    policy.dropped = a.dropped + b.dropped;
+  } else {
+    const s = await chrome.storage.local.get(LIST_KEYS);
+    const effective = (defs, added = [], removed = []) => [...new Set([...defs.filter((d) => !removed.includes(d)), ...added])];
+    allowed = effective(DEFAULT_ALLOWED, s.al_added, s.al_removed);
+    blocked = effective(DEFAULT_BLOCKED, s.bl_added, s.bl_removed).filter((d) => !match(d.split("/")[0], allowed));
+  }
+  if (mine === listGeneration) { POLICY = policy; ALLOWED = allowed; BLOCKED = blocked; }
+  return { allowed, blocked, managed: !!policy, defaults: { allowed: DEFAULT_ALLOWED, blocked: DEFAULT_BLOCKED } };
 }
 // The service worker is restarted often and starts with the defaults in memory,
-// so anything that reads the lists awaits this first.
-let ready = getLists();
+// so anything that reads the lists awaits this first. It starts when the edition
+// calls startEngine(), after it has chosen its policy source.
+let ready = Promise.resolve();
+function startEngine() { ready = getLists(); return ready; }
+
+const MANAGED_REFUSAL = { error: "These lists are set by your organization's IT policy and can't be changed here." };
 
 const include = (lists, [add, rem, defs], d) => {
   lists[rem] = lists[rem].filter((x) => x !== d);
@@ -54,6 +93,8 @@ const exclude = (lists, [add, rem, defs], d) => {
 };
 
 async function changeList(which, op, raw) {
+  await ready;
+  if (POLICY) return MANAGED_REFUSAL;
   const d = cleanDomain(raw);
   if (!VALID_DOMAIN.test(d)) return { error: "Enter a valid website, e.g. example-ai.com" };
   const stored = await chrome.storage.local.get(LIST_KEYS);
@@ -69,6 +110,8 @@ async function changeList(which, op, raw) {
 }
 
 async function resetLists() {
+  await ready;
+  if (POLICY) return MANAGED_REFUSAL;
   await chrome.storage.local.remove(LIST_KEYS);
   await applyLists();
   logActivity({ action: "SETTINGS_RESET", tool: "settings", detail: "Approved and blocked lists reset to defaults" });

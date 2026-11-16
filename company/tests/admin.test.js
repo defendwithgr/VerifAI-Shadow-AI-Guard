@@ -7,7 +7,7 @@ const PASS = "correct horse battery";
 (async () => {
   await test("fresh install: no passcode yet, and the dashboard opens itself", async () => {
     const b = boot();
-    b.install("install");
+    await b.install("install");
     ok(b.optionsOpened() === 1, "dashboard did not open on install");
     const s = await b.send({ type: "ADMIN_STATUS" });
     ok(s.configured === false && s.unlocked === false, "reported as configured or unlocked");
@@ -15,7 +15,7 @@ const PASS = "correct horse battery";
 
   await test("an update does not pop the dashboard open", async () => {
     const b = boot();
-    b.install("update");
+    await b.install("update");
     ok(b.optionsOpened() === 0, "dashboard opened on update");
   });
 

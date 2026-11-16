@@ -43,6 +43,38 @@ Developer mode can remove the extension. To stop that in an organization,
 install it through Chrome enterprise policy.
 
 -------------------------------------
+FOR IT: MANAGED MODE
+-------------------------------------
+When you deploy VerifAI through Google Admin, Microsoft Intune or Chrome
+Enterprise Core, you can also push its settings. Employees cannot change them.
+While any setting below is present, VerifAI is in MANAGED MODE:
+- The approved and blocked lists come only from your policy.
+- The dashboard is removed from employees' computers (unless you enable it),
+  so there is no admin passcode to set and no admin screen on their machines.
+- The popup tells employees which organization monitors AI use.
+- Every policy change is applied at once and logged.
+
+Settings (the extension's policy, as JSON):
+
+  {
+    "allowedAgents":    { "Value": ["gemini.google.com", "chatgpt.com"] },
+    "blockedAgents":    { "Value": ["claude.ai", "perplexity.ai", "deepseek.com"] },
+    "localDashboard":   { "Value": "disabled" },
+    "organizationName": { "Value": "Acme Corp" }
+  }
+
+- allowedAgents / blockedAgents: websites, subdomains included. A list you
+  leave out keeps the built-in default. Invalid entries are ignored, and the
+  number ignored is logged.
+- localDashboard: "disabled" (default) or "enabled". Enabled keeps the
+  dashboard on each computer, behind the admin passcode, for troubleshooting.
+  The lists stay read-only either way.
+- organizationName: shown to employees in the popup.
+
+Also set Chrome to force-install VerifAI and turn off Developer mode, so it
+cannot be removed. Step-by-step guides per tool are coming.
+
+-------------------------------------
 WINDOWS
 -------------------------------------
 1. Right-click the downloaded ZIP file > "Extract All" > "Extract".

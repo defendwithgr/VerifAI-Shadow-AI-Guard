@@ -226,6 +226,41 @@ Covered by `tests/admin.test.js` (15 cases), and the sign-in flow was driven end
 to end in headless Chrome: setup, mismatched and short passcodes, expiry, wrong
 passcode, recovery, and no log reads while locked (10 checks).
 
+### 1.13 Managed mode — added
+
+IT can now push VerifAI's settings through Chrome policy (managed storage,
+declared in `company/extension/managed_schema.json`): the approved and blocked
+lists, whether a dashboard exists on employees' computers, and the organization
+name shown to them. Managed storage cannot be written by the extension or by
+anyone at the computer.
+
+- **One owner for the lists.** While a policy is present it owns both lists, and
+  every local list change is refused in the service worker. Letting policy own
+  one list and the computer the other was rejected: a local approval of a
+  subdomain could then override a block set by policy.
+- **No dashboard by default.** Admin, log and sign-in messages are refused with
+  `MANAGED`, even with a valid session token, unless IT sets `localDashboard` to
+  `enabled`. Switching the dashboard off ends every open admin session. A
+  managed fresh install does not open the admin screen at the employee.
+- **Policy entries are untrusted input**: cleaned and validated like typed
+  domains, with invalid ones dropped and counted in the log.
+- **Changes apply at once** via `storage.onChanged` and are logged as
+  `POLICY_UPDATED`; removing the policy returns control to the computer.
+- **Race fixed while building this.** The lists can be read twice at once, e.g.
+  the startup read and a policy arriving moments later. The startup read takes
+  an extra step, finished last, and replaced the policy lists with the built-in
+  ones. Only the most recently started read may now update the lists. A test
+  repeats the startup race 20 times.
+
+The policy source is a small hook in the shared engine (`setPolicySource`), so
+the household edition can supply its own later without touching core logic.
+
+Managed mode protects settings, not the extension's presence: preventing
+removal still needs force-install and developer mode off, set in the same
+policy tool (see 2.2). Covered by `company/tests/managed.test.js` (13 cases); the
+managed screens were also checked in headless Chrome (12 checks). Not yet
+verified against a real Google Admin, Intune or Chrome Enterprise Core policy.
+
 ---
 
 ## 2. Open findings

@@ -25,6 +25,7 @@ function keepToken(t) {
 function admin(type, extra, cb) {
   chrome.runtime.sendMessage({ type, token, ...extra }, (res) => {
     if (res && res.error === "LOCKED") { keepToken(""); return showLock(); }
+    if (res && res.error === "MANAGED") { keepToken(""); return showLock(); }
     if (cb) cb(res);
   });
 }
@@ -271,6 +272,13 @@ function renderLists() {
   fill("bllist", lists.blocked, lists.defaults.blocked, "REMOVE_BLOCK", "No sites blocked.");
   $("acount").textContent = `(${lists.allowed.length})`;
   $("bcount").textContent = `(${lists.blocked.length})`;
+  // Under an IT policy the lists are shown but cannot be edited here; the
+  // service worker refuses changes anyway, so this only keeps the page honest.
+  const managed = !!lists.managed;
+  $("policynote").hidden = !managed;
+  $("listhint").hidden = managed;
+  document.querySelectorAll("#setpane .add, #resetlists").forEach((n) => { n.hidden = managed; });
+  document.querySelectorAll("#setpane button[data-d]").forEach((b) => { b.hidden = managed; });
   document.querySelectorAll("#setpane button[data-d]").forEach((b) => b.onclick = () => {
     const errId = b.dataset.t === "REMOVE_ALLOW" ? "aerr" : "err";
     send(b.dataset.t, b.dataset.d, errId, null);
@@ -335,6 +343,8 @@ $("clear").onclick = () => confirm("Clear all logs? They are not saved to disk, 
 let lockMode = "unlock";
 function showLock(status) {
   const paint = (st) => {
+    if (st && st.managed && st.dashboard === "disabled") return paintManaged(st);
+    for (const id of ["pc1", "lockgo", "lockerr"]) $(id).hidden = false;
     lockMode = st && st.configured === false ? "setup" : "unlock";
     const setup = lockMode === "setup";
     $("locktitle").textContent = setup ? "Set the admin passcode" : "Admin sign-in";
@@ -355,8 +365,21 @@ function showLock(status) {
   else chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, paint);
 }
 
+// On a computer managed by IT with the dashboard off, there is nothing to sign
+// in to: activity and settings are handled centrally. Say so, with no form.
+function paintManaged(st) {
+  lockMode = "managed";
+  const org = (st && st.organization) || "your organization";
+  $("locktitle").textContent = `Managed by ${org}`;
+  $("lockhint").textContent = `VerifAI on this computer is managed by ${org}'s IT team. `
+    + "AI activity and settings are handled centrally, so there is no dashboard on this computer.";
+  for (const id of ["pc1", "pc2", "lockgo", "lockerr"]) $(id).hidden = true;
+  $("lock").hidden = false;
+}
+
 $("lockform").onsubmit = (e) => {
   e.preventDefault();
+  if (lockMode === "managed") return;
   const p1 = $("pc1").value, p2 = $("pc2").value;
   if (lockMode === "setup" && p1 !== p2) { $("lockerr").textContent = "The two passcodes do not match."; return; }
   $("lockgo").disabled = true;
@@ -365,6 +388,7 @@ $("lockform").onsubmit = (e) => {
   chrome.runtime.sendMessage({ type, passcode: p1 }, (res) => {
     $("lockgo").disabled = false;
     $("pc1").value = ""; $("pc2").value = "";
+    if (res && res.error === "MANAGED") return showLock();
     if (!res || !res.token) { $("lockerr").textContent = (res && res.error) || "Something went wrong."; $("pc1").focus(); return; }
     keepToken(res.token);
     $("lock").hidden = true;

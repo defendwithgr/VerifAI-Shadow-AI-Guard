@@ -153,7 +153,9 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 <div id="tip" hidden></div>
 
 <div class="pane wide" id="setpane" hidden>
-  <p class="hint">Approved AI agents are allowed, and every prompt sent to them goes through PII redaction.
+  <p class="hint" id="policynote" hidden><b>Set by your organization's IT policy.</b> These lists come from
+  Google Admin, Intune or Chrome Enterprise Core and can't be changed on this computer.</p>
+  <p class="hint" id="listhint">Approved AI agents are allowed, and every prompt sent to them goes through PII redaction.
   Blocked AI agents redirect to the VerifAI block page, and every attempt is logged. A site on neither list
   is left alone. Adding a site to one list takes it off the other. Changes apply at once &mdash; reload any
   AI tab that is already open so redaction starts there.</p>

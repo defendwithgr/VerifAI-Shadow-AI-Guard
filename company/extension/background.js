@@ -5,6 +5,47 @@
 importScripts("pii.js", "exporters.js", "engine.js");
 
 // ---------------------------------------------------------------------------
+// Managed mode
+//
+// When IT deploys VerifAI through Google Admin, Intune or Chrome Enterprise
+// Core, it can push settings to managed storage (see managed_schema.json). Those
+// settings cannot be changed by anyone at the computer. While any are present:
+//   - the approved and blocked lists come from the policy, and only from it;
+//   - the dashboard on this computer is off unless IT sets localDashboard to
+//     "enabled", because admins work centrally, not at each employee's desk.
+// ---------------------------------------------------------------------------
+const POLICY_KEYS = ["allowedAgents", "blockedAgents", "localDashboard", "organizationName"];
+async function readPolicy() {
+  const p = await chrome.storage.managed.get(POLICY_KEYS);
+  if (!POLICY_KEYS.some((k) => k in p)) return null;
+  return {
+    allowed: p.allowedAgents,
+    blocked: p.blockedAgents,
+    dashboard: p.localDashboard === "enabled" ? "enabled" : "disabled",
+    organization: typeof p.organizationName === "string" ? p.organizationName.trim().slice(0, 80) : "",
+  };
+}
+setPolicySource(readPolicy);
+startEngine();
+
+const dashboardAllowed = () => !POLICY || POLICY.dashboard === "enabled";
+const MANAGED_DASHBOARD = { error: "MANAGED" };
+
+// IT changed the policy: apply it at once, and record that it happened. If the
+// dashboard was just switched off, any open admin session ends with it.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "managed") return;
+  applyLists().then(async () => {
+    if (!dashboardAllowed()) await chrome.storage.session.set({ sessions: {} });
+    const detail = POLICY
+      ? `IT policy applied: ${ALLOWED.length} approved, ${BLOCKED.length} blocked`
+        + (POLICY.dropped ? `, ${POLICY.dropped} invalid entr${POLICY.dropped === 1 ? "y" : "ies"} ignored` : "")
+      : "IT policy removed; this computer's own settings apply again";
+    logActivity({ action: "POLICY_UPDATED", tool: "policy", detail });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Admin access
 //
 // The dashboard and settings are for administrators only. Enforcement lives
@@ -73,8 +114,16 @@ async function endSession(token) {
 async function failures() { return (await chrome.storage.local.get("admin_failures")).admin_failures || { count: 0, lockedUntil: 0 }; }
 
 async function adminStatus(token) {
+  await ready;
   const { admin } = await chrome.storage.local.get("admin");
-  return { configured: !!admin, unlocked: await sessionValid(token), lockedUntil: (await failures()).lockedUntil };
+  return {
+    configured: !!admin,
+    unlocked: dashboardAllowed() && (await sessionValid(token)),
+    lockedUntil: (await failures()).lockedUntil,
+    managed: !!POLICY,
+    dashboard: dashboardAllowed() ? "enabled" : "disabled",
+    organization: (POLICY && POLICY.organization) || "",
+  };
 }
 
 async function setPasscode(passcode) {
@@ -136,8 +185,11 @@ function handleCapture(msg, sender) {
 async function handlePublic(msg) {
   if (msg.type === "GET_APPROVED") { await ready; return { allowed: ALLOWED }; }
   if (msg.type === "ADMIN_STATUS") return adminStatus(msg.token);
-  if (msg.type === "SET_PASSCODE") return setPasscode(msg.passcode);
-  if (msg.type === "UNLOCK") return unlock(msg.passcode);
+  if (msg.type === "SET_PASSCODE" || msg.type === "UNLOCK") {
+    await ready;
+    if (!dashboardAllowed()) return MANAGED_DASHBOARD;
+    return msg.type === "SET_PASSCODE" ? setPasscode(msg.passcode) : unlock(msg.passcode);
+  }
   if (msg.type === "LOCK") { await endSession(msg.token); return true; }
 }
 
@@ -160,15 +212,19 @@ async function handleAdmin(msg) {
   }
 }
 
+// A dashboard switched off by policy refuses everything, valid session or not.
+async function guardAdmin(msg) {
+  await ready;
+  if (!dashboardAllowed()) return MANAGED_DASHBOARD;
+  return (await sessionValid(msg.token)) ? handleAdmin(msg) : { error: "LOCKED" };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || typeof msg.type !== "string") return;
   if (CAPTURE.has(msg.type)) { handleCapture(msg, sender).then(reply); return true; }
   if (!fromExtensionPage(sender)) return;
   if (PUBLIC.has(msg.type)) { handlePublic(msg).then(reply); return true; }
-  if (ADMIN.has(msg.type)) {
-    sessionValid(msg.token).then((ok) => (ok ? handleAdmin(msg) : { error: "LOCKED" })).then(reply);
-    return true;
-  }
+  if (ADMIN.has(msg.type)) { guardAdmin(msg).then(reply); return true; }
 });
 
 // Names the user-initiated CSV/JSON/PDF downloads the dashboard requests.
@@ -184,8 +240,9 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
 // On a fresh install the dashboard opens by itself, so whoever installs the
 // extension - the administrator - sets the passcode before anyone else can.
-chrome.runtime.onInstalled.addListener((details) => {
-  applyLists();
-  if (details && details.reason === "install") chrome.runtime.openOptionsPage();
-});
+// Not on a managed computer with the dashboard off: there is nothing to set up,
+// and an employee should not be greeted by an admin screen.
+chrome.runtime.onInstalled.addListener((details) => applyLists().then(() => {
+  if (details && details.reason === "install" && dashboardAllowed()) chrome.runtime.openOptionsPage();
+}));
 chrome.runtime.onStartup.addListener(() => applyLists());

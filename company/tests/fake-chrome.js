@@ -27,13 +27,15 @@ function area() {
   };
 }
 
-function boot() {
-  const local = area(), session = area();
+// `policy` is what IT has pushed to managed storage before the browser starts.
+function boot({ policy } = {}) {
+  const local = area(), session = area(), managed = area();
+  if (policy) Object.assign(managed.store, structuredClone(policy));
   let rules = [], scripts = [], optionsOpened = 0;
-  const on = { msg: [], nav: [], installed: [] };
+  const on = { msg: [], nav: [], installed: [], changed: [] };
   const listener = (arr) => ({ addListener: (f) => arr.push(f) });
   const chrome = {
-    storage: { local, session },
+    storage: { local, session, managed, onChanged: listener(on.changed) },
     declarativeNetRequest: {
       async getDynamicRules() { return rules; },
       async updateDynamicRules({ removeRuleIds, addRules }) { rules = rules.filter((r) => !removeRuleIds.includes(r.id)).concat(addRules); },
@@ -76,8 +78,15 @@ function boot() {
     },
     async navigate(url, frameId = 0) { for (const l of on.nav) await l({ url, frameId }); await new Promise((r) => setTimeout(r, 20)); },
     async lastAction() { await new Promise((r) => setTimeout(r, 20)); return ((await local.get("ai")).ai || [])[0]; },
-    install(reason = "install") { on.installed.forEach((l) => l({ reason })); },
-    local, session,
+    async install(reason = "install") { await Promise.all(on.installed.map((l) => l({ reason }))); },
+    // IT pushes a new policy (or removes it with null) while the browser runs.
+    async setPolicy(next) {
+      for (const k of Object.keys(managed.store)) delete managed.store[k];
+      if (next) Object.assign(managed.store, structuredClone(next));
+      on.changed.forEach((l) => l({}, "managed"));
+      await new Promise((r) => setTimeout(r, 30));
+    },
+    local, session, managed,
     rules: () => rules, scripts: () => scripts, optionsOpened: () => optionsOpened,
   };
   return b;
