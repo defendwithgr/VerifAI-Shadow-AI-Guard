@@ -1,6 +1,6 @@
 # VerifAI SOC extension — code review and remediation
 
-**Target:** the `verifai-soc-installer` build (Manifest V3 extension + per-OS installers).
+**Target:** the VerifAI extension (Manifest V3), now split into a shared `core/` and a `company/` edition, plus per-OS installers. Paths below that predate the split refer to files now in `core/extension/` (`pii.js`, `monitor.js`, `engine.js`) or `company/extension/` (`background.js`, the dashboard, popup and block page); tests moved to `core/tests/` and `company/tests/`.
 **Date:** 2026-11-10.
 **Method:** full read of every source file; a dependency-free unit harness for the
 PII rules (`tests/pii-rules.test.js`); and a scan of the rules against the

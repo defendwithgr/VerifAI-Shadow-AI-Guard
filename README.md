@@ -39,84 +39,92 @@ before deploying this anywhere real.
 
 ## Layout
 
+Two editions share one core. Anything that detects, redacts or blocks lives in
+`core/` exactly once, so a fix there reaches every edition.
+
 ```
-extension/            the Manifest V3 extension
-  manifest.json       permissions and injection scope
-  background.js       service worker: block rules, logging, retention
-  pii.js              the redaction rules
-  monitor.js          content script: capture and redact in the page
-  dashboard.html/.js  options page: overview, logs, settings
-  popup.html/.js      toolbar panel
-  exporters.js        CSV / JSON / dependency-free PDF writers
-  blocked.html/.js    interstitial shown on a blocked navigation
-tests/                unit tests: redaction rules, and list/policy logic
-tools/                build scripts: installer zip, single-file dashboard
-dist/                 packaged installer zip + portable single-file dashboard
-install.sh            macOS / Linux installer
-install-windows.ps1   Windows installer
-README-INSTALL.txt    end-user install and verification guide
-SECURITY-REVIEW.md    code review, fixes applied, open findings
+core/                     shared by every edition
+  extension/
+    pii.js                the redaction rules
+    monitor.js            content script: capture and redact in the page
+    engine.js             approved/blocked lists, block rules, injection, logging
+    exporters.js          CSV / JSON / dependency-free PDF writers
+    icons/
+  tests/                  redaction rule tests
+company/                  company edition
+  extension/
+    manifest.json         permissions and name
+    background.js         service worker: admin access, message routing
+    dashboard.html/.js    options page: overview, logs, settings
+    popup.html/.js        toolbar panel shown to employees
+    blocked.html/.js      interstitial shown on a blocked navigation
+  installer/              install scripts + README-INSTALL.txt
+  tests/                  list, admin and policy tests, against a fake Chrome
+household/                household edition (not started; see its README)
+tools/                    build, test and packaging scripts
+build/                    generated, not committed: the folder to load in Chrome
+dist/                     packaged installer zip + portable demo dashboard
+SECURITY-REVIEW.md        code review, fixes applied, open findings
 ```
+
+## Building and loading
+
+Chrome needs an extension in a single folder, so an edition is assembled from
+`core/` + its own files:
+
+```bash
+node tools/build.js company       # -> build/company/
+```
+
+Load `build/company/` in `chrome://extensions` (Developer mode → Load unpacked).
+After changing any source file, run the build again and click **Reload** on the
+extension card. The build refuses a file that exists in both `core/` and the
+edition, so an edition can never silently replace a core file.
+
+```bash
+bash tools/build-installer.sh     # dist/verifai-company-<version>.zip
+node tools/build-dashboard.js     # dist/verifai-company-dashboard.html
+```
+
+The installer zip is named from the manifest version and replaces the previous
+one; earlier builds are in git history. It includes files by name, so tests,
+tools and docs cannot end up in what users download.
 
 ## Running the tests
 
 No dependencies, no install step:
 
 ```bash
-node tests/pii-rules.test.js            # redaction rules
-node tests/pii-rules.test.js --explain  # also print which rule claimed what
-node tests/lists.test.js                # approved/blocked lists, against a fake Chrome
-node tests/admin.test.js                # admin passcode, sessions, lockout
+node tools/run-tests.js                        # everything
+node core/tests/pii-rules.test.js --explain    # also print which rule claimed what
 ```
 
-65 cases: one per rule, records drawn from realistic synthetic data, false-positive
-guards for technical prose, and the known
-gaps recorded as explicit expect-nothing cases — so if a future change starts
-catching one of them, the test fails and asks to be updated.
+The company tests run the real service worker code in a `vm` sandbox per test,
+the way Chrome runs it: files loaded with `importScripts` share their top-level
+bindings, and nothing carries over between tests.
 
 ## The portable dashboard
 
-`dist/verifai-dashboard.html` is a single self-contained file — no folder, no
-assets, no dependencies. Open it from anywhere, move it, or send it to someone.
+`dist/verifai-company-dashboard.html` is a single self-contained file — no
+folder, no assets, no dependencies. Open it from anywhere, move it, or send it
+to someone.
 
 - **From disk** it generates synthetic sample rows through the real redaction
   rules and marks itself `DEMO` so it cannot be mistaken for live logs.
 - **Inside the extension** (`chrome.runtime.id` present) the shim disables itself
   and the page reads the actual logs.
 
-Regenerate it after changing the dashboard, `exporters.js` or `pii.js`:
+It is a build output; `company/extension/dashboard.html` is the source of truth.
 
-```bash
-node tools/build-dashboard.js
-```
+## Installing for others
 
-`extension/dashboard.html` remains the source of truth and is what the extension
-ships, so the live export path has no duplicate copy to drift from. The single
-file is a build output.
-
-## Building
-
-```bash
-bash tools/build-installer.sh     # dist/verifai-soc-installer-<version>.zip
-node tools/build-dashboard.js     # dist/verifai-dashboard.html
-```
-
-The installer script names the zip from the manifest version and replaces the
-previous one, so `dist/` only ever holds the current build; earlier builds are in
-git history. It includes files by name, so dev material such as `tests/` and
-`tools/` cannot end up in what users download.
-
-## Installing for testing
-
-Unpack `dist/verifai-soc-installer-<version>.zip` and follow `README-INSTALL.txt`, or load
-the `extension/` folder directly via `chrome://extensions` → Developer mode →
-Load unpacked.
+Unpack `dist/verifai-company-<version>.zip` and follow `README-INSTALL.txt`.
 
 Chrome ignores `--load-extension` outside developer builds, so the installers'
-auto-load is best-effort and the manual path above is the reliable one. Deploying
-this as an actual control requires enterprise policy
-(`ExtensionInstallForcelist`); without it, a user can remove the extension or
-simply open a browser window that was not started from the shortcut.
+auto-load is best-effort and Load unpacked is the reliable path. Deploying this
+as an actual control requires enterprise policy (`ExtensionInstallForcelist`);
+without it, a user can remove the extension or simply open a browser window that
+was not started from the shortcut.
 
 ## Platform support
 

@@ -3,7 +3,16 @@
 // Shared by the background tests.
 const fs = require("fs");
 const path = require("path");
-const ext = path.join(__dirname, "..", "extension");
+const vm = require("vm");
+
+// Files resolve the way tools/build.js lays them out: the edition's own files,
+// then core's. The build refuses a name present in both, so the order is safe.
+const ROOT = path.join(__dirname, "..", "..");
+const SOURCES = [path.join(ROOT, "company", "extension"), path.join(ROOT, "core", "extension")];
+function source(file) {
+  for (const dir of SOURCES) { const p = path.join(dir, file); if (fs.existsSync(p)) return p; }
+  throw new Error("no such extension file: " + file);
+}
 
 const DASHBOARD = { url: "chrome-extension://test/dashboard.html" };
 const WEB_PAGE = { url: "https://gemini.google.com/app", tab: { url: "https://gemini.google.com/app" } };
@@ -41,9 +50,14 @@ function boot() {
     },
     downloads: { onDeterminingFilename: listener([]) },
   };
-  globalThis.self = globalThis;
-  const importScripts = (...files) => files.forEach((f) => new Function(fs.readFileSync(path.join(ext, f), "utf8"))());
-  new Function("chrome", "importScripts", fs.readFileSync(path.join(ext, "background.js"), "utf8"))(chrome, importScripts);
+  // Each boot gets its own sandbox, like a fresh service worker: scripts loaded
+  // into it share their top-level bindings (as importScripts does in Chrome),
+  // and nothing leaks between boots.
+  const sandbox = vm.createContext({ chrome, console, crypto: globalThis.crypto, TextEncoder, structuredClone, setTimeout, clearTimeout, URL });
+  sandbox.self = sandbox;
+  const run = (file) => vm.runInContext(fs.readFileSync(source(file), "utf8"), sandbox, { filename: file });
+  sandbox.importScripts = (...files) => files.forEach(run);
+  run("background.js");
 
   const b = {
     token: "",
