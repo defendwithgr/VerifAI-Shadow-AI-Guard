@@ -79,6 +79,12 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 .pcform input{padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#0b1220;color:#e5e7eb;font:14px system-ui}
 .pcform button{justify-self:start;padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
 .okmsg{color:#4ade80;font-size:13px;min-height:18px}
+.alert{border:1px solid #f59e0b;background:#f59e0b14;border-radius:10px;padding:12px 16px;margin:0 0 16px;font-size:13px;line-height:1.55;color:#e5e7eb}
+.alert[hidden]{display:none}
+.alert b{color:#fbbf24}
+.alert code{font:12px ui-monospace,monospace;color:#fbbf24}
+.alert button{display:block;margin-top:10px;padding:7px 14px;border-radius:6px;border:1px solid #f59e0b;background:transparent;color:#fbbf24;cursor:pointer;font:600 13px system-ui}
+.incog{display:inline-block;padding:1px 8px;border-radius:999px;background:#a78bfa22;color:#c4b5fd;font:600 11px system-ui}
 #tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .pane.wide{max-width:none}
 .pane{padding:8px 32px 32px;max-width:720px}
@@ -139,6 +145,12 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 <div id="out"></div>
 
 <div class="pane wide" id="ovpane" hidden>
+  <div class="alert" id="incogwarn" role="alert" hidden>
+    <b>Incognito windows aren't covered on this computer.</b> In an incognito window, blocked AI sites open,
+    nothing is redacted, and nothing is logged here. On company computers, switch incognito off by policy
+    (<code>IncognitoModeAvailability</code> = 1). Otherwise, turn on <b>Allow in Incognito</b> for VerifAI.
+    <button id="incogfix" type="button">Open VerifAI's settings in Chrome</button>
+  </div>
   <div class="kpis" id="kpis"></div>
   <div class="cards">
     <section class="card"><h3>Activity by day<span class="sub">last 14 days</span></h3><div id="chDay"></div></section>
@@ -203,7 +215,9 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
   }
   function toCSV(rows) {
     if (!rows.length) return "";
-    const cols = Object.keys(rows[0]);
+    // Columns from every row, in first-seen order: rows logged before a field
+    // existed (e.g. incognito) must not drop or shift it.
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
   }
@@ -503,7 +517,7 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
         if (msg.type === "GET_LOGS") return reply({ ai, pii, totals: { ai: ai.length, pii: pii.length }, max: 50000 });
         // The demo has no admin to protect: report a signed-in session so the
         // sample dashboard opens straight away.
-        if (msg.type === "ADMIN_STATUS") return reply({ configured: true, unlocked: true, lockedUntil: 0, managed: false, dashboard: "enabled", organization: "" });
+        if (msg.type === "ADMIN_STATUS") return reply({ configured: true, unlocked: true, lockedUntil: 0, managed: false, dashboard: "enabled", organization: "", incognito: true });
         if (msg.type === "UNLOCK" || msg.type === "SET_PASSCODE" || msg.type === "CHANGE_PASSCODE") return reply({ token: "demo" });
         if (msg.type === "LOCK") return reply(true);
         if (msg.type === "GET_APPROVED") return reply({ allowed: lists.allowed });
@@ -548,8 +562,8 @@ const expanded = new Set();                   // ids of rows expanded to full de
 // is shown as a removable chip, so the table is never filtered invisibly.
 let drill = null;                             // { tab, col, vals, label }
 const COLS = {
-  ai: ["timestamp", "tool", "action", "detail", "prompt_redacted", "pii_found", "url"],
-  pii: ["timestamp", "tool", "pii_type", "laws", "original_length", "redacted_text"],
+  ai: ["timestamp", "tool", "incognito", "action", "detail", "prompt_redacted", "pii_found", "url"],
+  pii: ["timestamp", "tool", "incognito", "pii_type", "laws", "original_length", "redacted_text"],
 };
 const $ = (id) => document.getElementById(id);
 
@@ -638,7 +652,9 @@ function render() {
     // exported value stays ISO UTC, and is on hover.
     const cell = (c) => c === "timestamp"
       ? `<td class="clip" title="${esc(r[c])}">${esc(localStamp(r[c]))}</td>`
-      : `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`;
+      : c === "incognito"
+        ? `<td>${r[c] ? '<span class="incog">incognito</span>' : ""}</td>`
+        : `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`;
     const cells = cols.map(cell).join("");
     const det = expanded.has(r.id)
       ? `<tr class="det"><td colspan="${cols.length}"><pre>${esc(JSON.stringify(r, null, 2))}</pre></td></tr>`
@@ -753,6 +769,9 @@ function wireTips(root) {
 }
 
 function renderOverview() {
+  // Incognito is only worth a warning when the browser has said it is NOT
+  // covered; an unknown answer is not shown as a problem.
+  $("incogwarn").hidden = !(adminInfo && adminInfo.incognito === false);
   const ai = data.ai.filter(inDateRange), pii = data.pii.filter(inDateRange);
   const count = (...actions) => ai.filter((r) => actions.includes(r.action)).length;
   const tiles = [
@@ -934,7 +953,7 @@ $("lockform").onsubmit = (e) => {
     if (!res || !res.token) { $("lockerr").textContent = (res && res.error) || "Something went wrong."; $("pc1").focus(); return; }
     keepToken(res.token);
     $("lock").hidden = true;
-    load(true);
+    chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, (st) => { adminInfo = st; load(true); });
   });
 };
 
@@ -953,7 +972,12 @@ $("pcform").onsubmit = (e) => {
   });
 };
 
+// What the service worker reports about this computer, e.g. incognito coverage.
+let adminInfo = null;
+$("incogfix").onclick = () => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+
 chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, (st) => {
+  adminInfo = st;
   if (st && st.unlocked) { $("lock").hidden = true; load(true); } else showLock(st);
 });
 // Refresh while signed in; nothing is requested while the sign-in screen is up.

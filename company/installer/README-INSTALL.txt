@@ -71,8 +71,17 @@ Settings (the extension's policy, as JSON):
   The lists stay read-only either way.
 - organizationName: shown to employees in the popup.
 
-Also set Chrome to force-install VerifAI and turn off Developer mode, so it
-cannot be removed. Step-by-step guides per tool are coming.
+Also set these browser policies, or VerifAI can be avoided:
+- Force-install VerifAI:   ExtensionInstallForcelist
+- No Developer mode:       ExtensionDeveloperModeSettings = 1 (Chrome)
+- No private windows:      IncognitoModeAvailability = 1 (Chrome)
+                           InPrivateModeAvailability = 1 (Edge)
+- No guest windows:        BrowserGuestModeEnabled = false
+- No new profiles:         BrowserAddPersonEnabled = false (Chrome)
+                           BrowserAddProfileEnabled = false (Edge)
+In a private window, a guest window or another profile, VerifAI is not
+running: blocked sites open and nothing is redacted or logged.
+Step-by-step guides per tool are in docs/installation.md.
 
 -------------------------------------
 WINDOWS
@@ -104,6 +113,15 @@ MAC
 LINUX
 -------------------------------------
 1. Unzip, open a terminal in the folder, run:  bash install.sh
+
+-------------------------------------
+INCOGNITO / PRIVATE WINDOWS
+-------------------------------------
+Browsers switch extensions off in private windows unless you allow them. If
+you install by hand, open the extensions page > VerifAI > Details and turn on
+"Allow in Incognito" (Chrome), "Allow in InPrivate" (Edge) or "Allow in
+Private" (Brave). Otherwise, VerifAI does nothing in private windows. The
+dashboard warns you when this is the case.
 
 -------------------------------------
 CHECK THAT IT WORKS (1 minute)

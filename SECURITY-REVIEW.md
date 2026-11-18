@@ -261,6 +261,43 @@ policy tool (see 2.2). Covered by `company/tests/managed.test.js` (13 cases); th
 managed screens were also checked in headless Chrome (12 checks). Not yet
 verified against a real Google Admin, Intune or Chrome Enterprise Core policy.
 
+### 1.14 Private windows were an invisible gap — partly mitigated
+
+Browsers run an extension in incognito, InPrivate or private windows only if the
+user allows it, and VerifAI never asked. In such a window, blocked AI sites
+opened, nothing was redacted, and nothing was logged. Worse, an extension that is
+off in a window cannot see that window at all, so it cannot record that it was
+used. Nothing in the extension or its documentation mentioned this.
+
+VerifAI cannot close this itself; it can stop it from being silent:
+
+- **Coverage is reported.** At every service worker start, VerifAI asks the
+  browser whether it is allowed in private windows
+  (`chrome.extension.isAllowedIncognitoAccess`) and shows a warning on the
+  dashboard's Overview when it is not, with a button that opens the setting. An
+  answer the browser won't give is reported as unknown, never as a problem.
+- **Changes are logged.** `INCOGNITO_NOT_COVERED` is logged once when coverage is
+  missing, and again if it is switched off later; `INCOGNITO_COVERED` when it is
+  switched on. Browsers restart an extension when this setting changes, so the
+  change is caught at the next start.
+- **Private-window activity is marked.** When VerifAI is allowed there, every
+  log row from a private window carries `incognito: true`, shown in the
+  dashboard and kept in downloads.
+- **The real fix is documented** for IT: `IncognitoModeAvailability` /
+  `InPrivateModeAvailability` = 1, plus turning off guest mode and new profiles,
+  which bypass VerifAI the same way.
+
+Covered by `company/tests/incognito.test.js`. Open part: 2.6.
+
+### 1.15 Blocking Bing's chat blocked all of Bing — Medium
+
+The default blocked list contains `bing.com/chat`, but the network rules kept
+only the host, so the rule became `||bing.com`: every Bing search showed the
+block page, and was logged as an attempt to use an unapproved AI. Present since
+the original build. Entries with a path now produce a rule with the path
+(`||bing.com/chat`), and navigation logging checks the path too. A test confirms
+Bing search is untouched and Bing chat is blocked.
+
 ---
 
 ## 2. Open findings
@@ -318,9 +355,29 @@ each is a one-line revert if it proves annoying in practice.
 
 ---
 
+### 2.6 Private windows, guest windows and other profiles — High
+
+VerifAI does nothing in a browser window where it is not running: a private
+window it is not allowed in, a guest window, or a browser profile it is not
+installed in. A user who knows this can avoid every control, and the activity
+cannot be logged. 1.14 makes the gap visible on each computer; only browser
+policy closes it (`IncognitoModeAvailability` or `InPrivateModeAvailability` = 1,
+`BrowserGuestModeEnabled` = false, `BrowserAddPersonEnabled` or
+`BrowserAddProfileEnabled` = false), and on unmanaged computers it stays open.
+On children's computers, Google Family Link turns incognito off.
+
+### 2.7 AI the extension cannot reach — Medium
+
+Some AI use never passes through a web page VerifAI acts on: AI built into the
+browser itself (Edge's Copilot sidebar, Gemini in Chrome), AI assistants inside
+sites on neither list (for example in Google Docs or Office on the web), desktop
+and phone AI apps, and any browser on a phone. These are listed for users in
+`docs/coverage.md`. The controls for them are browser and device policy, and the
+admin settings of Google Workspace and Microsoft 365.
+
 ## 3. Verification
 
-`tests/pii-rules.test.js` covers 75 cases: one per rule, the real records from
+`core/tests/pii-rules.test.js` covers 75 cases: one per rule, the real records from
 the sample data, and the accepted gaps in 2.1 recorded as explicit
 expect-nothing cases, so that if a future change starts catching them the test
 fails and asks to be updated. It also carries false-positive guards — technical
@@ -328,15 +385,17 @@ prose such as `Victoria BC`, `the Jordan curve theorem`, `version 1.2.3.4` and
 `set the timeout to 500 ms` must come through untouched.
 
 ```
-node tests/pii-rules.test.js            # assertions
-node tests/pii-rules.test.js --explain  # also prints which rule claimed what
+node tools/run-tests.js                        # every suite
+node core/tests/pii-rules.test.js --explain    # also prints which rule claimed what
 ```
 
-All 75 pass, including 10 exact-output checks (1.11). `tests/lists.test.js` runs `background.js` against an in-memory fake
-of the Chrome APIs it uses and covers the list logic in 1.10 — 11 cases, all
-passing, including the approved-subdomain case at both the network and logging
-layers, and a policy change attempted from inside a web page. Every extension
-file passes `node --check`, and `manifest.json` parses.
+All 75 pass, including 10 exact-output checks (1.11). The company edition's
+suites run the real service worker in a `vm` sandbox against an in-memory fake
+of the browser APIs it uses: lists (11 cases, 1.10), admin access (15, 1.12),
+managed mode (13, 1.13) and incognito and path entries (8, 1.14–1.15). A docs
+suite checks the documentation names every default site, PII type and log
+action. All pass. Every extension file passes `node --check`, and
+`manifest.json` parses.
 
 The dashboard's Overview drill-down was exercised in headless Chrome against the
 single-file build: every tile, day column and bar was clicked, and all 39 opened
