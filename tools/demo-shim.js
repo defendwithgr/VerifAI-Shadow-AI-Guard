@@ -64,7 +64,7 @@
         if (msg.type === "GET_LOGS") return reply({ ai, pii, totals: { ai: ai.length, pii: pii.length }, max: 50000 });
         // The demo has no admin to protect: report a signed-in session so the
         // sample dashboard opens straight away.
-        if (msg.type === "ADMIN_STATUS") return reply({ configured: true, unlocked: true, lockedUntil: 0, managed: false, dashboard: "enabled", organization: "" });
+        if (msg.type === "ADMIN_STATUS") return reply({ configured: true, unlocked: true, lockedUntil: 0, managed: false, dashboard: "enabled", organization: "", incognito: true });
         if (msg.type === "UNLOCK" || msg.type === "SET_PASSCODE" || msg.type === "CHANGE_PASSCODE") return reply({ token: "demo" });
         if (msg.type === "LOCK") return reply(true);
         if (msg.type === "GET_APPROVED") return reply({ allowed: lists.allowed });

@@ -123,6 +123,7 @@ async function adminStatus(token) {
     managed: !!POLICY,
     dashboard: dashboardAllowed() ? "enabled" : "disabled",
     organization: (POLICY && POLICY.organization) || "",
+    incognito: (await incognitoChecked, INCOGNITO_COVERED),
   };
 }
 
@@ -177,9 +178,10 @@ const fromExtensionPage = (sender) => String(sender.url || "").startsWith(chrome
 
 function handleCapture(msg, sender) {
   const url = sender.tab?.url || msg.url || "";
-  if (msg.type === "PROMPT") return logActivity({ url, action: "PROMPT_SUBMITTED", tool: hostOf(url), redacted: msg.redacted, findings: msg.findings });
-  if (msg.type === "PASTE") return logActivity({ url, action: "PASTE", tool: hostOf(url), detail: "Text pasted into AI prompt", redacted: msg.redacted, findings: msg.findings });
-  return logActivity({ url, action: "FILE_UPLOAD", tool: hostOf(url), detail: msg.detail || "File attached" });
+  const incognito = !!(sender.tab && sender.tab.incognito);
+  if (msg.type === "PROMPT") return logActivity({ url, action: "PROMPT_SUBMITTED", tool: hostOf(url), redacted: msg.redacted, findings: msg.findings, incognito });
+  if (msg.type === "PASTE") return logActivity({ url, action: "PASTE", tool: hostOf(url), detail: "Text pasted into AI prompt", redacted: msg.redacted, findings: msg.findings, incognito });
+  return logActivity({ url, action: "FILE_UPLOAD", tool: hostOf(url), detail: msg.detail || "File attached", incognito });
 }
 
 async function handlePublic(msg) {

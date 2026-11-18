@@ -25,6 +25,18 @@ const DEFAULT_BLOCKED = [
 const MAX_LOG = 50000;
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
 const match = (host, list) => list.some((d) => { const h = d.split("/")[0]; return host === h || host.endsWith("." + h); });
+// An entry may carry a path ("bing.com/chat") to cover one part of a site. The
+// host must match, subdomains included, and when a path is given the page's path
+// must start with it - so blocking Bing's chat leaves Bing search alone.
+const splitEntry = (d) => { const i = d.indexOf("/"); return i < 0 ? [d, ""] : [d.slice(0, i), d.slice(i)]; };
+const matchUrl = (url, list) => {
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  return list.some((d) => {
+    const [h, p] = splitEntry(d);
+    return (u.hostname === h || u.hostname.endsWith("." + h)) && (!p || u.pathname.startsWith(p));
+  });
+};
 const cleanDomain = (d) => String(d || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[\/?#]/)[0];
 const VALID_DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
@@ -79,7 +91,40 @@ async function getLists() {
 // so anything that reads the lists awaits this first. It starts when the edition
 // calls startEngine(), after it has chosen its policy source.
 let ready = Promise.resolve();
-function startEngine() { ready = getLists(); return ready; }
+function startEngine() { ready = getLists(); incognitoChecked = checkIncognitoCoverage(); return ready; }
+
+// Incognito. Chrome runs an extension in incognito windows only if "Allow in
+// Incognito" is on for it. When it is off, VerifAI cannot see those windows at
+// all - blocked sites open, nothing is redacted, nothing is logged - and it
+// cannot record that they were used. What it CAN see is whether it is allowed
+// there, so it reports that, and logs every change to it, the next time the
+// service worker starts (Chrome restarts the extension when the switch flips).
+// On company computers the real fix is policy that turns incognito off.
+let INCOGNITO_COVERED = null;                 // true, false, or null if unknown
+let incognitoChecked = Promise.resolve();
+async function checkIncognitoCoverage() {
+  let covered = null;
+  try { covered = !!(await chrome.extension.isAllowedIncognitoAccess()); } catch { covered = null; }
+  INCOGNITO_COVERED = covered;
+  if (covered === null) return covered;       // the browser would not say; claim nothing
+  const { incognito_covered: before } = await chrome.storage.local.get("incognito_covered");
+  if (before === covered) return covered;
+  await chrome.storage.local.set({ incognito_covered: covered });
+  if (covered) {
+    logActivity({ action: "INCOGNITO_COVERED", tool: "browser", detail: "Allow in Incognito is on: incognito windows are blocked, redacted and logged too" });
+  } else {
+    logActivity({ action: "INCOGNITO_NOT_COVERED", tool: "browser", detail: before === true
+      ? "Allow in Incognito was switched off: incognito windows are no longer monitored"
+      : "Incognito windows are not monitored on this computer" });
+  }
+  return covered;
+}
+
+// Whether a tab is an incognito one, for marking its log rows.
+async function tabIncognito(tabId) {
+  if (typeof tabId !== "number" || tabId < 0) return false;
+  try { return !!(await chrome.tabs.get(tabId)).incognito; } catch { return false; }
+}
 
 const MANAGED_REFUSAL = { error: "These lists are set by your organization's IT policy and can't be changed here." };
 
@@ -128,7 +173,9 @@ async function applyLists() {
 async function setupRules() {
   await ready;
   const old = await chrome.declarativeNetRequest.getDynamicRules();
-  const host = (d) => d.split("/")[0];
+  // urlFilter "||bing.com/chat" anchors on the domain and keeps the path, so a
+  // path entry blocks only that part of the site.
+  const host = (d) => d;
   const rules = [];
   let id = 1;
   for (const d of BLOCKED) {
@@ -177,14 +224,15 @@ function logActivity(a) { const p = chain.then(() => _log(a)); chain = p.catch((
 // The content script redacts in the page and sends the result, so the raw text
 // never reaches here. Anything logged from the background itself (navigations,
 // block-list changes) passes `prompt` instead and is redacted on the spot.
-async function _log({ url = "", action, tool, detail = "", prompt = "", redacted = null, findings = null }) {
+async function _log({ url = "", action, tool, detail = "", prompt = "", redacted = null, findings = null, incognito = false }) {
   const ts = new Date().toISOString();
   const id = crypto.randomUUID();
   const pre = typeof redacted === "string" && Array.isArray(findings);
   if (!pre) ({ redacted, findings } = ShadowPII.redact(prompt));
-  await push("ai", { id, timestamp: ts, tool, url: String(url).split("?")[0], action, detail, prompt_redacted: redacted, pii_found: findings.length });
+  incognito = !!incognito;
+  await push("ai", { id, timestamp: ts, tool, incognito, url: String(url).split("?")[0], action, detail, prompt_redacted: redacted, pii_found: findings.length });
   for (const f of findings) {
-    await push("pii", { id: crypto.randomUUID(), activity_id: id, timestamp: ts, tool, pii_type: f.type, laws: f.laws, original_length: f.length, redacted_text: redacted });
+    await push("pii", { id: crypto.randomUUID(), activity_id: id, timestamp: ts, tool, incognito, pii_type: f.type, laws: f.laws, original_length: f.length, redacted_text: redacted });
   }
   return { redacted, findings };
 }
@@ -195,13 +243,17 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (d) => {
   if (d.frameId !== 0) return;
   await ready;
   const h = hostOf(d.url);
-  if (match(h, ALLOWED)) logActivity({ url: d.url, action: "ALLOWED_VISIT", tool: h, detail: "Approved AI agent" });
-  else if (match(h, BLOCKED)) logActivity({ url: d.url, action: "BLOCKED", tool: h, detail: "Unapproved AI agent" });
+  const action = matchUrl(d.url, ALLOWED) ? "ALLOWED_VISIT" : matchUrl(d.url, BLOCKED) ? "BLOCKED" : null;
+  if (!action) return;
+  const detail = action === "BLOCKED" ? "Unapproved AI agent" : "Approved AI agent";
+  logActivity({ url: d.url, action, tool: h, detail, incognito: await tabIncognito(d.tabId) });
 });
 // Blocked AI calls embedded inside other pages (iframes, scripts, API requests).
 chrome.webNavigation.onBeforeNavigate.addListener(async (d) => {
   if (d.frameId === 0) return;
   await ready;
   const h = hostOf(d.url);
-  if (!match(h, ALLOWED) && match(h, BLOCKED)) logActivity({ url: d.url, action: "BLOCKED_EMBED", tool: h, detail: "Embedded unapproved AI frame" });
+  if (!matchUrl(d.url, ALLOWED) && matchUrl(d.url, BLOCKED)) {
+    logActivity({ url: d.url, action: "BLOCKED_EMBED", tool: h, detail: "Embedded unapproved AI frame", incognito: await tabIncognito(d.tabId) });
+  }
 });

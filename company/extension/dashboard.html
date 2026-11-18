@@ -79,6 +79,12 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 .pcform input{padding:9px 12px;border-radius:6px;border:1px solid #1f2a44;background:#0b1220;color:#e5e7eb;font:14px system-ui}
 .pcform button{justify-self:start;padding:9px 18px;border:0;border-radius:6px;background:#f59e0b;color:#111;font-weight:600;cursor:pointer}
 .okmsg{color:#4ade80;font-size:13px;min-height:18px}
+.alert{border:1px solid #f59e0b;background:#f59e0b14;border-radius:10px;padding:12px 16px;margin:0 0 16px;font-size:13px;line-height:1.55;color:#e5e7eb}
+.alert[hidden]{display:none}
+.alert b{color:#fbbf24}
+.alert code{font:12px ui-monospace,monospace;color:#fbbf24}
+.alert button{display:block;margin-top:10px;padding:7px 14px;border-radius:6px;border:1px solid #f59e0b;background:transparent;color:#fbbf24;cursor:pointer;font:600 13px system-ui}
+.incog{display:inline-block;padding:1px 8px;border-radius:999px;background:#a78bfa22;color:#c4b5fd;font:600 11px system-ui}
 #tip{position:fixed;z-index:50;background:#0b1220;border:1px solid #1f2a44;color:#e5e7eb;font:12px system-ui;padding:6px 9px;border-radius:6px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .pane.wide{max-width:none}
 .pane{padding:8px 32px 32px;max-width:720px}
@@ -139,6 +145,12 @@ ul.bars li[data-drill]:hover .bl{color:#e5e7eb}
 <div id="out"></div>
 
 <div class="pane wide" id="ovpane" hidden>
+  <div class="alert" id="incogwarn" role="alert" hidden>
+    <b>Incognito windows aren't covered on this computer.</b> In an incognito window, blocked AI sites open,
+    nothing is redacted, and nothing is logged here. On company computers, switch incognito off by policy
+    (<code>IncognitoModeAvailability</code> = 1). Otherwise, turn on <b>Allow in Incognito</b> for VerifAI.
+    <button id="incogfix" type="button">Open VerifAI's settings in Chrome</button>
+  </div>
   <div class="kpis" id="kpis"></div>
   <div class="cards">
     <section class="card"><h3>Activity by day<span class="sub">last 14 days</span></h3><div id="chDay"></div></section>

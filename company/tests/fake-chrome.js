@@ -28,10 +28,13 @@ function area() {
 }
 
 // `policy` is what IT has pushed to managed storage before the browser starts.
-function boot({ policy } = {}) {
+// `incognitoAllowed` is the "Allow in Incognito" switch; Chrome's default is off.
+function boot({ policy, incognitoAllowed = false } = {}) {
   const local = area(), session = area(), managed = area();
   if (policy) Object.assign(managed.store, structuredClone(policy));
   let rules = [], scripts = [], optionsOpened = 0;
+  const state = { incognitoAllowed };
+  const tabs = new Map();                    // tabId -> { incognito }
   const on = { msg: [], nav: [], installed: [], changed: [] };
   const listener = (arr) => ({ addListener: (f) => arr.push(f) });
   const chrome = {
@@ -51,15 +54,20 @@ function boot({ policy } = {}) {
       onMessage: listener(on.msg), onInstalled: listener(on.installed), onStartup: listener([]),
     },
     downloads: { onDeterminingFilename: listener([]) },
+    extension: { async isAllowedIncognitoAccess() { return state.incognitoAllowed; } },
+    tabs: { async get(id) { if (!tabs.has(id)) throw new Error("No tab with id: " + id); return { id, ...tabs.get(id) }; } },
   };
   // Each boot gets its own sandbox, like a fresh service worker: scripts loaded
   // into it share their top-level bindings (as importScripts does in Chrome),
   // and nothing leaks between boots.
-  const sandbox = vm.createContext({ chrome, console, crypto: globalThis.crypto, TextEncoder, structuredClone, setTimeout, clearTimeout, URL });
-  sandbox.self = sandbox;
-  const run = (file) => vm.runInContext(fs.readFileSync(source(file), "utf8"), sandbox, { filename: file });
-  sandbox.importScripts = (...files) => files.forEach(run);
-  run("background.js");
+  const startWorker = () => {
+    const sandbox = vm.createContext({ chrome, console, crypto: globalThis.crypto, TextEncoder, structuredClone, setTimeout, clearTimeout, URL });
+    sandbox.self = sandbox;
+    const run = (file) => vm.runInContext(fs.readFileSync(source(file), "utf8"), sandbox, { filename: file });
+    sandbox.importScripts = (...files) => files.forEach(run);
+    run("background.js");
+  };
+  startWorker();
 
   const b = {
     token: "",
@@ -76,7 +84,17 @@ function boot({ policy } = {}) {
       b.token = r.token;
       return r;
     },
-    async navigate(url, frameId = 0) { for (const l of on.nav) await l({ url, frameId }); await new Promise((r) => setTimeout(r, 20)); },
+    async navigate(url, frameId = 0, tabId = -1) { for (const l of on.nav) await l({ url, frameId, tabId }); await new Promise((r) => setTimeout(r, 20)); },
+    openTab(id, { incognito = false } = {}) { tabs.set(id, { incognito }); },
+    // Chrome restarts the service worker - e.g. after "Allow in Incognito" is
+    // flipped. Storage survives; the old worker's listeners do not.
+    async restart({ incognitoAllowed } = {}) {
+      await new Promise((r) => setTimeout(r, 30));          // the old worker finishes what it started
+      if (incognitoAllowed !== undefined) state.incognitoAllowed = incognitoAllowed;
+      for (const k of Object.keys(on)) on[k].length = 0;
+      startWorker();
+      await new Promise((r) => setTimeout(r, 30));
+    },
     async lastAction() { await new Promise((r) => setTimeout(r, 20)); return ((await local.get("ai")).ai || [])[0]; },
     async install(reason = "install") { await Promise.all(on.installed.map((l) => l({ reason }))); },
     // IT pushes a new policy (or removes it with null) while the browser runs.

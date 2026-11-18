@@ -12,7 +12,9 @@
   }
   function toCSV(rows) {
     if (!rows.length) return "";
-    const cols = Object.keys(rows[0]);
+    // Columns from every row, in first-seen order: rows logged before a field
+    // existed (e.g. incognito) must not drop or shift it.
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
   }

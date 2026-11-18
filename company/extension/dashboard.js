@@ -6,8 +6,8 @@ const expanded = new Set();                   // ids of rows expanded to full de
 // is shown as a removable chip, so the table is never filtered invisibly.
 let drill = null;                             // { tab, col, vals, label }
 const COLS = {
-  ai: ["timestamp", "tool", "action", "detail", "prompt_redacted", "pii_found", "url"],
-  pii: ["timestamp", "tool", "pii_type", "laws", "original_length", "redacted_text"],
+  ai: ["timestamp", "tool", "incognito", "action", "detail", "prompt_redacted", "pii_found", "url"],
+  pii: ["timestamp", "tool", "incognito", "pii_type", "laws", "original_length", "redacted_text"],
 };
 const $ = (id) => document.getElementById(id);
 
@@ -96,7 +96,9 @@ function render() {
     // exported value stays ISO UTC, and is on hover.
     const cell = (c) => c === "timestamp"
       ? `<td class="clip" title="${esc(r[c])}">${esc(localStamp(r[c]))}</td>`
-      : `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`;
+      : c === "incognito"
+        ? `<td>${r[c] ? '<span class="incog">incognito</span>' : ""}</td>`
+        : `<td class="${c === "action" ? esc(r[c]) : "clip"}">${esc(r[c])}</td>`;
     const cells = cols.map(cell).join("");
     const det = expanded.has(r.id)
       ? `<tr class="det"><td colspan="${cols.length}"><pre>${esc(JSON.stringify(r, null, 2))}</pre></td></tr>`
@@ -211,6 +213,9 @@ function wireTips(root) {
 }
 
 function renderOverview() {
+  // Incognito is only worth a warning when the browser has said it is NOT
+  // covered; an unknown answer is not shown as a problem.
+  $("incogwarn").hidden = !(adminInfo && adminInfo.incognito === false);
   const ai = data.ai.filter(inDateRange), pii = data.pii.filter(inDateRange);
   const count = (...actions) => ai.filter((r) => actions.includes(r.action)).length;
   const tiles = [
@@ -392,7 +397,7 @@ $("lockform").onsubmit = (e) => {
     if (!res || !res.token) { $("lockerr").textContent = (res && res.error) || "Something went wrong."; $("pc1").focus(); return; }
     keepToken(res.token);
     $("lock").hidden = true;
-    load(true);
+    chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, (st) => { adminInfo = st; load(true); });
   });
 };
 
@@ -411,7 +416,12 @@ $("pcform").onsubmit = (e) => {
   });
 };
 
+// What the service worker reports about this computer, e.g. incognito coverage.
+let adminInfo = null;
+$("incogfix").onclick = () => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+
 chrome.runtime.sendMessage({ type: "ADMIN_STATUS", token }, (st) => {
+  adminInfo = st;
   if (st && st.unlocked) { $("lock").hidden = true; load(true); } else showLock(st);
 });
 // Refresh while signed in; nothing is requested while the sign-in screen is up.

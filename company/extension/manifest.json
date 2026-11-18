@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VerifAI Security Operations Center",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "VerifAI Security Operations Center \u2014 Shadow AI and Redacted PII Monitoring Tool. Allows only Gemini & Lovable, blocks other AI agents, redacts PII just-in-time.",
   "permissions": [
     "storage",
